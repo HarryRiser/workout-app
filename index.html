@@ -91,8 +91,9 @@ if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
 const $app = document.getElementById('app');
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const wById = id => db.workouts.find(w => w.id === id);
-const fmtDate = t => new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-const fmtDay = t => new Date(t).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+const yr = t => " '" + String(new Date(t).getFullYear()).slice(2);
+const fmtDate = t => new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) + yr(t);
+const fmtDay = t => new Date(t).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }) + yr(t);
 const num = v => v === '' || v == null ? null : Number(v);
 
 // All completed sets for an exercise, matched by id or name, newest session first
@@ -225,7 +226,8 @@ function session() {
     <h1>${esc(a.name)}</h1>
     ${a.entries.map((e, ei) => {
       const ex = (w && w.exercises.find(x => x.id === e.exId)) || { id: e.exId, name: e.name };
-      return `<div class="ex"><h2>${esc(e.name)}</h2>${statsBlock(ex)}
+      return `<div class="ex"><div style="display:flex;align-items:center"><h2 class="grow">${esc(e.name)}</h2>
+        <button class="x" onclick="removeEx(${ei})">✕</button></div>${statsBlock(ex)}
         <div class="grid4 cols"><span>Set</span><span>lb</span><span>Reps</span><span></span></div>
         ${e.sets.map((s, si) => `<div class="grid4 set ${s.done ? 'done' : ''}">
             <span class="n">${si + 1}</span>
@@ -235,6 +237,10 @@ function session() {
         <button class="link" onclick="addSet(${ei})">+ Set</button>
         ${e.sets.length > 1 ? `<button class="quiet" onclick="removeSet(${ei})">− Set</button>` : ''}</div>`;
     }).join('')}
+    <div class="list" style="margin-top:12px"><div class="row exname">
+      <input id="addex" list="exnames" placeholder="Add exercise…" enterkeyhint="done" onkeydown="if(event.key==='Enter')addSessionEx()">
+      <button class="link" onclick="addSessionEx()">Add</button></div></div>
+    <datalist id="exnames">${allExNames().map(n => `<option value="${esc(n)}">`).join('')}</datalist>
     <button class="quiet" style="width:100%;margin-top:8px" onclick="cancelSession()">Discard workout</button>
     <div class="bottom"><button class="primary" onclick="finishSession()">Finish workout</button></div>`;
   tick();
@@ -250,6 +256,28 @@ function toggle(ei, si) {
 function addSet(ei) {
   const sets = db.active.entries[ei].sets, p = sets[sets.length - 1] || {};
   sets.push({ weight: '', reps: '', pw: p.weight || p.pw || '', pr: p.reps || p.pr || '', done: false }); save(); keepScroll();
+}
+// Exercise names used anywhere before, for quick picking when swapping a lift
+function allExNames() {
+  const m = new Map();
+  db.workouts.forEach(w => w.exercises.forEach(e => m.set(e.name.toLowerCase(), e.name)));
+  db.sessions.forEach(s => s.entries.forEach(e => m.set(e.name.toLowerCase(), e.name)));
+  return [...m.values()].sort();
+}
+// Adds a lift to today's session only; the saved workout stays as it is
+function addSessionEx() {
+  const name = document.getElementById('addex').value.trim(); if (!name) return;
+  const known = db.workouts.flatMap(w => w.exercises).find(e => e.name.toLowerCase() === name.toLowerCase());
+  const ex = known || { id: uid(), name };
+  const l = lastFor(ex);
+  const sets = (l ? l.sets : [{ weight: '', reps: '' }]).map(s => ({ weight: '', reps: '', pw: s.weight, pr: s.reps, done: false }));
+  db.active.entries.push({ exId: ex.id, name: ex.name, sets, added: true });
+  save(); render(); window.scrollTo(0, document.body.scrollHeight);
+}
+function removeEx(ei) {
+  const e = db.active.entries[ei];
+  if (e.sets.some(s => s.done) && !confirm(`Remove ${e.name} from today? Its checked sets won't be saved.`)) return;
+  db.active.entries.splice(ei, 1); save(); keepScroll();
 }
 function removeSet(ei) { db.active.entries[ei].sets.pop(); save(); keepScroll(); }
 function keepScroll() { const y = window.scrollY; render(); window.scrollTo(0, y); }
