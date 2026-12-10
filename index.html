@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Lift">
+<meta name="theme-color" content="#111111">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<title>Lift</title>
+<style>
+  :root {
+    --bg: #111; --card: #1c1c1e; --line: #2c2c2e; --text: #f2f2f2; --dim: #8e8e93;
+    --accent: #30d158; --danger: #ff453a;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; background: var(--bg); color: var(--text);
+    font: 17px/1.35 -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; }
+  body { padding: env(safe-area-inset-top) 16px calc(env(safe-area-inset-bottom) + 90px); }
+  header { display: flex; align-items: center; gap: 8px; padding: 14px 0 10px; }
+  header h1 { flex: 1; margin: 0; font-size: 28px; font-weight: 700; }
+  button { font: inherit; color: inherit; background: var(--card); border: 0; border-radius: 12px;
+    padding: 12px 16px; cursor: pointer; }
+  button.primary { background: var(--accent); color: #000; font-weight: 600; }
+  button.link { background: none; color: var(--accent); padding: 8px 4px; }
+  button.danger { color: var(--danger); }
+  button.icon { background: none; padding: 6px 10px; color: var(--dim); font-size: 20px; }
+  .list { background: var(--card); border-radius: 14px; overflow: hidden; margin: 10px 0 18px; }
+  .row { display: flex; align-items: center; gap: 10px; padding: 14px 16px; border-bottom: 1px solid var(--line); }
+  .row:last-child { border-bottom: 0; }
+  .row .grow { flex: 1; min-width: 0; }
+  .sub { color: var(--dim); font-size: 14px; }
+  .empty { color: var(--dim); text-align: center; padding: 40px 10px; }
+  input { font: inherit; color: var(--text); background: #2c2c2e; border: 0; border-radius: 10px; padding: 10px 12px; width: 100%; }
+  input[type=number] { text-align: center; padding: 10px 4px; }
+  input:focus { outline: 2px solid var(--accent); }
+  .bottom { position: fixed; left: 0; right: 0; bottom: 0; padding: 12px 16px calc(env(safe-area-inset-bottom) + 12px);
+    background: linear-gradient(transparent, var(--bg) 30%); display: flex; gap: 10px; }
+  .bottom button { flex: 1; padding: 16px; font-size: 18px; }
+  .ex { background: var(--card); border-radius: 14px; padding: 14px 14px 8px; margin: 12px 0; }
+  .ex h2 { margin: 0; font-size: 19px; }
+  .last { color: var(--dim); font-size: 14px; margin: 2px 0 10px; }
+  .set { display: grid; grid-template-columns: 34px 1fr 1fr 48px; gap: 8px; align-items: center; margin-bottom: 8px; }
+  .set .n { color: var(--dim); text-align: center; }
+  .set.done input { opacity: .55; }
+  .cols { display: grid; grid-template-columns: 34px 1fr 1fr 48px; gap: 8px; color: var(--dim); font-size: 12px; text-align: center; text-transform: uppercase; }
+  .check { width: 44px; height: 44px; border-radius: 50%; border: 2px solid var(--line); background: none; padding: 0; font-size: 22px; color: #000; }
+  .check.on { background: var(--accent); border-color: var(--accent); }
+  .exedit { display: grid; grid-template-columns: 1fr 62px 62px 36px; gap: 8px; align-items: center; }
+  .labels { display: grid; grid-template-columns: 1fr 62px 62px 36px; gap: 8px; color: var(--dim); font-size: 12px; text-transform: uppercase; padding: 0 16px; }
+  .labels span:not(:first-child) { text-align: center; }
+  .timer { color: var(--dim); font-variant-numeric: tabular-nums; }
+  .units { display: flex; gap: 6px; }
+  .units button { padding: 6px 12px; font-size: 14px; }
+  .units button.on { background: var(--accent); color: #000; }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+/* ---------- storage ---------- */
+const KEY = 'lift-data-v1';
+const blank = { workouts: [], sessions: [], active: null, unit: 'lb' };
+let db;
+try { db = Object.assign({}, blank, JSON.parse(localStorage.getItem(KEY)) || {}); } catch { db = { ...blank }; }
+const save = () => localStorage.setItem(KEY, JSON.stringify(db));
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
+
+/* ---------- helpers ---------- */
+const $app = document.getElementById('app');
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const wById = id => db.workouts.find(w => w.id === id);
+const fmtDate = t => new Date(t).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
+
+// Most recent saved sets for an exercise (matched by id, then by name)
+function lastFor(ex) {
+  for (let i = db.sessions.length - 1; i >= 0; i--) {
+    const s = db.sessions[i];
+    const e = s.entries.find(e => e.exId === ex.id) || s.entries.find(e => e.name.toLowerCase() === ex.name.toLowerCase());
+    if (e && e.sets.some(x => x.done)) return { date: s.date, sets: e.sets.filter(x => x.done) };
+  }
+  return null;
+}
+function summarize(sets) {
+  // "3×10 @ 135" when uniform, otherwise "10@135, 8@145, ..."
+  const u = db.unit;
+  const same = sets.every(s => s.reps === sets[0].reps && s.weight === sets[0].weight);
+  if (same) return `${sets.length}×${sets[0].reps}` + (sets[0].weight ? ` @ ${sets[0].weight} ${u}` : '');
+  return sets.map(s => s.reps + (s.weight ? `@${s.weight}` : '')).join(', ') + (sets.some(s => s.weight) ? ` ${u}` : '');
+}
+
+/* ---------- router ---------- */
+let view = db.active ? { name: 'session' } : { name: 'home' };
+function go(v) { view = v; render(); window.scrollTo(0, 0); }
+function render() { ({ home, workout, edit, session }[view.name])(); }
+
+/* ---------- home ---------- */
+function home() {
+  const rows = db.workouts.map(w => {
+    const last = db.sessions.filter(s => s.workoutId === w.id).pop();
+    return `<div class="row" onclick="go({name:'workout',id:'${w.id}'})">
+      <div class="grow"><div>${esc(w.name)}</div>
+      <div class="sub">${w.exercises.length} exercise${w.exercises.length === 1 ? '' : 's'}${last ? ' · last ' + fmtDate(last.date) : ''}</div></div>
+      <span class="sub">›</span></div>`;
+  }).join('');
+  $app.innerHTML = `
+    <header><h1>Workouts</h1>
+      <div class="units">${['lb', 'kg'].map(u => `<button class="${db.unit === u ? 'on' : ''}" onclick="db.unit='${u}';save();render()">${u}</button>`).join('')}</div>
+    </header>
+    ${db.workouts.length ? `<div class="list">${rows}</div>` : `<div class="empty">No workouts yet.<br>Create one like "Push Day" or "Legs".</div>`}
+    <div class="bottom"><button class="primary" onclick="newWorkout()">+ New workout</button></div>`;
+}
+function newWorkout() {
+  const w = { id: uid(), name: '', exercises: [] };
+  db.workouts.push(w); save();
+  go({ name: 'edit', id: w.id, isNew: true });
+}
+
+/* ---------- workout detail ---------- */
+function workout() {
+  const w = wById(view.id); if (!w) return go({ name: 'home' });
+  const rows = w.exercises.map(ex => {
+    const l = lastFor(ex);
+    return `<div class="row"><div class="grow"><div>${esc(ex.name)}</div>
+      <div class="sub">${l ? 'Last: ' + summarize(l.sets) : `Target ${ex.sets}×${ex.reps}`}</div></div></div>`;
+  }).join('');
+  $app.innerHTML = `
+    <header><button class="link" onclick="go({name:'home'})">‹ Back</button><span style="flex:1"></span>
+      <button class="link" onclick="go({name:'edit',id:'${w.id}'})">Edit</button></header>
+    <h1 style="margin:0 0 4px;font-size:28px">${esc(w.name)}</h1>
+    ${w.exercises.length ? `<div class="list">${rows}</div>` : `<div class="empty">No exercises yet. Tap Edit to add some.</div>`}
+    <div class="bottom"><button class="primary" ${w.exercises.length ? '' : 'disabled style="opacity:.4"'} onclick="startSession('${w.id}')">Start workout</button></div>`;
+}
+
+/* ---------- edit workout ---------- */
+function edit() {
+  const w = wById(view.id); if (!w) return go({ name: 'home' });
+  const rows = w.exercises.map((ex, i) => `
+    <div class="row exedit">
+      <input value="${esc(ex.name)}" placeholder="Exercise" oninput="setEx(${i},'name',this.value)">
+      <input type="number" inputmode="numeric" value="${ex.sets}" oninput="setEx(${i},'sets',this.value)">
+      <input type="number" inputmode="numeric" value="${ex.reps}" oninput="setEx(${i},'reps',this.value)">
+      <button class="icon" onclick="delEx(${i})">✕</button>
+    </div>`).join('');
+  $app.innerHTML = `
+    <header><h1>${view.isNew ? 'New workout' : 'Edit workout'}</h1>
+      <button class="link" onclick="doneEdit()">Done</button></header>
+    <input id="wname" value="${esc(w.name)}" placeholder="Workout name (e.g. Push Day)" oninput="wById('${w.id}').name=this.value;save()">
+    <div style="height:14px"></div>
+    ${w.exercises.length ? `<div class="labels"><span>Exercise</span><span>Sets</span><span>Reps</span><span></span></div>` : ''}
+    <div class="list">${rows}
+      <div class="row"><input id="newex" placeholder="Add exercise…" onkeydown="if(event.key==='Enter')addEx()">
+      <button class="link" onclick="addEx()">Add</button></div></div>
+    ${view.isNew ? '' : `<button class="danger" style="width:100%" onclick="delWorkout()">Delete workout</button>`}`;
+  if (view.isNew && !w.name) document.getElementById('wname').focus();
+  if (view.focusNew) { document.getElementById('newex').focus(); view.focusNew = false; }
+}
+function setEx(i, k, v) {
+  const w = wById(view.id);
+  w.exercises[i][k] = k === 'name' ? v : Math.max(1, parseInt(v) || 1);
+  save();
+}
+function addEx() {
+  const inp = document.getElementById('newex'), name = inp.value.trim();
+  if (!name) return;
+  wById(view.id).exercises.push({ id: uid(), name, sets: 3, reps: 10 });
+  save(); view.focusNew = true; render();
+}
+function delEx(i) { wById(view.id).exercises.splice(i, 1); save(); render(); }
+function delWorkout() {
+  if (!confirm('Delete this workout? Your past sessions stay saved.')) return;
+  db.workouts = db.workouts.filter(w => w.id !== view.id); save(); go({ name: 'home' });
+}
+function doneEdit() {
+  const w = wById(view.id);
+  w.exercises = w.exercises.filter(e => e.name.trim());
+  if (!w.name.trim()) {
+    if (!w.exercises.length) { db.workouts = db.workouts.filter(x => x !== w); save(); return go({ name: 'home' }); }
+    w.name = 'Workout';
+  }
+  save(); go({ name: 'workout', id: w.id });
+}
+
+/* ---------- active session ---------- */
+function startSession(wid) {
+  const w = wById(wid);
+  db.active = {
+    workoutId: wid, name: w.name, start: Date.now(),
+    entries: w.exercises.map(ex => {
+      const l = lastFor(ex);
+      // Prefill with last session's numbers, falling back to the target sets × reps
+      const sets = l ? l.sets.map(s => ({ reps: s.reps, weight: s.weight, done: false }))
+                     : Array.from({ length: ex.sets }, () => ({ reps: ex.reps, weight: '', done: false }));
+      return { exId: ex.id, name: ex.name, last: l ? summarize(l.sets) + ' · ' + fmtDate(l.date) : null, sets };
+    })
+  };
+  save(); go({ name: 'session' });
+}
+function session() {
+  const a = db.active; if (!a) return go({ name: 'home' });
+  const done = a.entries.reduce((n, e) => n + e.sets.filter(s => s.done).length, 0);
+  const total = a.entries.reduce((n, e) => n + e.sets.length, 0);
+  $app.innerHTML = `
+    <header><h1>${esc(a.name)}</h1><span class="timer" id="timer"></span></header>
+    <div class="sub">${done} of ${total} sets done</div>
+    ${a.entries.map((e, ei) => `
+      <div class="ex">
+        <h2>${esc(e.name)}</h2>
+        <div class="last">${e.last ? 'Last: ' + esc(e.last) : 'First time, no history yet'}</div>
+        <div class="cols"><span>Set</span><span>${db.unit}</span><span>Reps</span><span></span></div>
+        ${e.sets.map((s, si) => `
+          <div class="set ${s.done ? 'done' : ''}">
+            <span class="n">${si + 1}</span>
+            <input type="number" inputmode="decimal" value="${s.weight}" placeholder="—" oninput="setSet(${ei},${si},'weight',this.value)">
+            <input type="number" inputmode="numeric" value="${s.reps}" oninput="setSet(${ei},${si},'reps',this.value)">
+            <button class="check ${s.done ? 'on' : ''}" onclick="toggle(${ei},${si})">${s.done ? '✓' : ''}</button>
+          </div>`).join('')}
+        <button class="link" onclick="addSet(${ei})">+ Set</button>
+        ${e.sets.length > 1 ? `<button class="link" style="color:var(--dim)" onclick="removeSet(${ei})">− Set</button>` : ''}
+      </div>`).join('')}
+    <button class="danger" style="width:100%;margin-top:8px" onclick="cancelSession()">Discard workout</button>
+    <div class="bottom"><button class="primary" onclick="finishSession()">Finish workout</button></div>`;
+  tick();
+}
+function setSet(ei, si, k, v) { db.active.entries[ei].sets[si][k] = v === '' ? '' : Number(v); save(); }
+function toggle(ei, si) { const s = db.active.entries[ei].sets[si]; s.done = !s.done; save(); keepScroll(); }
+function addSet(ei) {
+  const sets = db.active.entries[ei].sets, p = sets[sets.length - 1] || { reps: 10, weight: '' };
+  sets.push({ reps: p.reps, weight: p.weight, done: false }); save(); keepScroll();
+}
+function removeSet(ei) { db.active.entries[ei].sets.pop(); save(); keepScroll(); }
+function keepScroll() { const y = window.scrollY; render(); window.scrollTo(0, y); }
+function cancelSession() {
+  if (!confirm('Discard this workout? Nothing will be saved.')) return;
+  db.active = null; save(); go({ name: 'home' });
+}
+function finishSession() {
+  const a = db.active;
+  if (!a.entries.some(e => e.sets.some(s => s.done)) && !confirm('No sets are checked off. Finish anyway?')) return;
+  db.sessions.push({ id: uid(), workoutId: a.workoutId, name: a.name, date: Date.now(),
+    duration: Math.round((Date.now() - a.start) / 60000),
+    entries: a.entries.map(e => ({ exId: e.exId, name: e.name,
+      sets: e.sets.map(s => ({ reps: Number(s.reps) || 0, weight: s.weight === '' ? '' : Number(s.weight), done: s.done })) })),
+    notes: null });
+  db.active = null; save();
+  go({ name: 'workout', id: a.workoutId });
+}
+let timerId;
+function tick() {
+  clearTimeout(timerId);
+  const el = document.getElementById('timer'); if (!el || !db.active) return;
+  const m = Math.floor((Date.now() - db.active.start) / 60000);
+  el.textContent = m < 60 ? m + ' min' : Math.floor(m / 60) + 'h ' + (m % 60) + 'm';
+  timerId = setTimeout(tick, 15000);
+}
+
+render();
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+</script>
+</body>
+</html>
