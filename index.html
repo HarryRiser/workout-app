@@ -103,7 +103,7 @@
 <body>
 <div id="app"></div>
 <script>
-const APP_VERSION = 12;  // keep in step with VERSION in sw.js
+const APP_VERSION = 13;  // keep in step with VERSION in sw.js
 /* ---------- storage ---------- */
 const KEY = 'lift-data-v1';
 const blank = { workouts: [], sessions: [], runs: [], active: null };
@@ -200,7 +200,8 @@ function render() {
     const left = Math.max(0, Math.ceil((RESUME_MS - (Date.now() - (db.active.touched || db.active.start))) / 3600e3));
     const bar = document.createElement('div');
     bar.className = 'resume'; bar.onclick = () => go({ name: 'session' });
-    bar.innerHTML = `<div class="grow"><div>${esc(db.active.name)} in progress</div><div class="sub">Auto-saves in about ${left} hr${left === 1 ? '' : 's'}</div></div><b>Resume ›</b>`;
+    bar.innerHTML = `<div class="grow"><div>${esc(db.active.name)} in progress</div><div class="sub">Auto-saves in about ${left} hr${left === 1 ? '' : 's'}</div></div><b>Resume ›</b>
+      <button class="x" style="color:#555;margin-left:4px" onclick="event.stopPropagation();cancelSession(true)">✕</button>`;
     const home = $app.querySelector('.home');
     if (home) home.prepend(bar); else { const h = $app.querySelector('header'); h ? h.after(bar) : $app.prepend(bar); }
   }
@@ -358,7 +359,8 @@ function session() {
   const done = a.entries.reduce((n, e) => n + e.sets.filter(s => s.done).length, 0);
   const total = a.entries.reduce((n, e) => n + e.sets.length, 0);
   const w = wById(a.workoutId);
-  $app.innerHTML = `<header>${back({ name: 'workout', id: a.workoutId }, 'Back')}<span class="spacer"></span><span class="sub mono"><span id="timer"></span> · ${done}/${total} sets</span></header>
+  $app.innerHTML = `<header>${back({ name: 'workout', id: a.workoutId }, 'Back')}<span class="spacer"></span><button class="link" style="color:var(--dim)" onclick="cancelSession()">Cancel workout</button></header>
+    <div class="sub mono" style="margin-top:-4px"><span id="timer"></span> · ${done}/${total} sets</div>
     <h1>${esc(a.name)}</h1>
     <div id="exlist">${a.entries.map((e, ei) => {
       const ex = (w && w.exercises.find(x => x.id === e.exId)) || { id: e.exId, name: e.name };
@@ -384,7 +386,7 @@ function session() {
       <input id="addex" list="exnames" placeholder="Add exercise…" enterkeyhint="done" onkeydown="if(event.key==='Enter')addSessionEx()">
       <button class="link" onclick="addSessionEx()">Add</button></div></div>
     <datalist id="exnames">${allExNames().map(n => `<option value="${esc(n)}">`).join('')}</datalist>
-    <button class="quiet" style="width:100%;margin-top:8px" onclick="cancelSession()">Discard workout</button>
+    <button class="quiet" style="width:100%;margin-top:8px" onclick="cancelSession()">Cancel workout</button>
     <div class="bottom"><button class="primary" onclick="finishSession()">Finish workout</button></div>`;
   tick();
   sortable(document.getElementById('exlist'), (from, to) => { const en = db.active.entries; en.splice(to, 0, en.splice(from, 1)[0]); subOpen = null; save(); keepScroll(); });
@@ -443,9 +445,10 @@ function removeEx(ei) {
 }
 function removeSet(ei) { db.active.entries[ei].sets.pop(); save(); keepScroll(); }
 function keepScroll() { const y = window.scrollY; render(); window.scrollTo(0, y); }
-function cancelSession() {
-  if (!confirm('Discard this workout? Nothing will be saved.')) return;
-  const wid = db.active.workoutId; db.active = null; save(); go({ name: 'workout', id: wid });
+function cancelSession(stay) {
+  if (!confirm(`Cancel ${db.active.name}? Nothing from it will be saved.`)) return;
+  const wid = db.active.workoutId; db.active = null; save();
+  stay ? render() : go({ name: 'workout', id: wid });
 }
 // Saves the active workout as a finished session (end = when it ended)
 function commitActive(end) {
