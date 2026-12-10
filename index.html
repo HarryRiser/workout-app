@@ -6,56 +6,73 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Lift">
-<meta name="theme-color" content="#111111">
+<meta name="apple-mobile-web-app-title" content="Workout">
+<meta name="theme-color" content="#000000">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-180.png">
-<title>Lift</title>
+<title>Workout</title>
 <style>
-  :root {
-    --bg: #111; --card: #1c1c1e; --line: #2c2c2e; --text: #f2f2f2; --dim: #8e8e93;
-    --accent: #30d158; --danger: #ff453a;
-  }
+  @font-face { font-family: Disp; src: url(fonts/InterDisplay-Medium.woff2) format('woff2'); font-weight: 500; }
+  @font-face { font-family: Disp; src: url(fonts/InterDisplay-Bold.woff2) format('woff2'); font-weight: 700; }
+  @font-face { font-family: Mono; src: url(fonts/JetBrainsMono-Medium.woff2) format('woff2'); font-weight: 500; }
+  :root { --bg: #000; --card: #0c0c0c; --line: #2a2a2a; --text: #fff; --dim: #8c8c8c; --r: 4px; }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-  html, body { margin: 0; background: var(--bg); color: var(--text);
-    font: 17px/1.35 -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; }
-  body { padding: env(safe-area-inset-top) 16px calc(env(safe-area-inset-bottom) + 90px); }
-  header { display: flex; align-items: center; gap: 8px; padding: 14px 0 10px; }
-  header h1 { flex: 1; margin: 0; font-size: 28px; font-weight: 700; }
-  button { font: inherit; color: inherit; background: var(--card); border: 0; border-radius: 12px;
-    padding: 12px 16px; cursor: pointer; }
-  button.primary { background: var(--accent); color: #000; font-weight: 600; }
-  button.link { background: none; color: var(--accent); padding: 8px 4px; }
-  button.danger { color: var(--danger); }
-  button.icon { background: none; padding: 6px 10px; color: var(--dim); font-size: 20px; }
-  .list { background: var(--card); border-radius: 14px; overflow: hidden; margin: 10px 0 18px; }
-  .row { display: flex; align-items: center; gap: 10px; padding: 14px 16px; border-bottom: 1px solid var(--line); }
+  html, body { margin: 0; background: var(--bg); color: var(--text); font: 500 17px/1.35 Disp, -apple-system, sans-serif; }
+  body { padding: env(safe-area-inset-top) 18px calc(env(safe-area-inset-bottom) + 96px); }
+  .mono { font-family: Mono, ui-monospace, monospace; }
+  header { display: flex; align-items: center; gap: 8px; padding: 14px 0 6px; min-height: 52px; }
+  h1 { margin: 4px 0 14px; font-size: 32px; font-weight: 700; letter-spacing: -0.02em; text-transform: uppercase; }
+  button { font: inherit; color: inherit; background: var(--card); border: 1px solid var(--line); border-radius: var(--r); padding: 12px 16px; cursor: pointer; }
+  button.primary { background: #fff; color: #000; border-color: #fff; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; }
+  button.link { background: none; border: 0; padding: 8px 2px; text-transform: uppercase; letter-spacing: .06em; font-size: 14px; }
+  button.quiet { background: none; border: 0; color: var(--dim); text-transform: uppercase; letter-spacing: .06em; font-size: 14px; padding: 10px 4px; }
+  .spacer { flex: 1; }
+  .list { border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; margin: 0 0 18px; }
+  .row { display: flex; align-items: center; gap: 10px; padding: 15px 16px; border-bottom: 1px solid var(--line); background: var(--card); }
   .row:last-child { border-bottom: 0; }
-  .row .grow { flex: 1; min-width: 0; }
+  .grow { flex: 1; min-width: 0; }
   .sub { color: var(--dim); font-size: 14px; }
-  .empty { color: var(--dim); text-align: center; padding: 40px 10px; }
-  input { font: inherit; color: var(--text); background: #2c2c2e; border: 0; border-radius: 10px; padding: 10px 12px; width: 100%; }
-  input[type=number] { text-align: center; padding: 10px 4px; }
-  input:focus { outline: 2px solid var(--accent); }
-  .bottom { position: fixed; left: 0; right: 0; bottom: 0; padding: 12px 16px calc(env(safe-area-inset-bottom) + 12px);
-    background: linear-gradient(transparent, var(--bg) 30%); display: flex; gap: 10px; }
-  .bottom button { flex: 1; padding: 16px; font-size: 18px; }
-  .ex { background: var(--card); border-radius: 14px; padding: 14px 14px 8px; margin: 12px 0; }
-  .ex h2 { margin: 0; font-size: 19px; }
-  .last { color: var(--dim); font-size: 14px; margin: 2px 0 10px; }
-  .set { display: grid; grid-template-columns: 34px 1fr 1fr 48px; gap: 8px; align-items: center; margin-bottom: 8px; }
-  .set .n { color: var(--dim); text-align: center; }
-  .set.done input { opacity: .55; }
-  .cols { display: grid; grid-template-columns: 34px 1fr 1fr 48px; gap: 8px; color: var(--dim); font-size: 12px; text-align: center; text-transform: uppercase; }
-  .check { width: 44px; height: 44px; border-radius: 50%; border: 2px solid var(--line); background: none; padding: 0; font-size: 22px; color: #000; }
-  .check.on { background: var(--accent); border-color: var(--accent); }
-  .exedit { display: grid; grid-template-columns: 1fr 62px 62px 36px; gap: 8px; align-items: center; }
-  .labels { display: grid; grid-template-columns: 1fr 62px 62px 36px; gap: 8px; color: var(--dim); font-size: 12px; text-transform: uppercase; padding: 0 16px; }
-  .labels span:not(:first-child) { text-align: center; }
-  .timer { color: var(--dim); font-variant-numeric: tabular-nums; }
-  .units { display: flex; gap: 6px; }
-  .units button { padding: 6px 12px; font-size: 14px; }
-  .units button.on { background: var(--accent); color: #000; }
+  .empty { color: var(--dim); text-align: center; padding: 48px 10px; }
+  .label { color: var(--dim); font-size: 12px; text-transform: uppercase; letter-spacing: .08em; }
+  input { font: inherit; color: var(--text); background: #000; border: 1px solid var(--line); border-radius: var(--r); padding: 12px; width: 100%; }
+  input:focus { outline: none; border-color: #fff; }
+  input::placeholder { color: #5c5c5c; }
+  input.num { font-family: Mono, monospace; font-size: 20px; text-align: center; padding: 10px 4px; }
+  .bottom { position: fixed; left: 0; right: 0; bottom: 0; padding: 14px 18px calc(env(safe-area-inset-bottom) + 14px);
+    background: linear-gradient(transparent, #000 28%); display: flex; gap: 10px; }
+  .bottom button { flex: 1; padding: 17px; font-size: 16px; }
+
+  /* home */
+  .home { position: fixed; inset: 0; display: flex; flex-direction: column; justify-content: center; gap: 14px; padding: 0 28px; }
+  .home button { padding: 30px 20px; font-size: 26px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; background: #000; border: 1px solid #fff; }
+  .home button:active { background: #fff; color: #000; }
+
+  /* lift */
+  .stats { display: grid; grid-template-columns: 44px 1fr; gap: 2px 10px; font-size: 14px; margin: 6px 0 12px; }
+  .stats .k { color: var(--dim); text-transform: uppercase; letter-spacing: .06em; font-size: 12px; padding-top: 2px; }
+  .ex { border: 1px solid var(--line); border-radius: var(--r); padding: 16px 14px 8px; margin: 12px 0; background: var(--card); }
+  .ex h2 { margin: 0; font-size: 20px; font-weight: 700; text-transform: uppercase; letter-spacing: .01em; }
+  .grid4 { display: grid; grid-template-columns: 30px 1fr 1fr 48px; gap: 8px; align-items: center; }
+  .cols { color: var(--dim); font-size: 11px; text-align: center; text-transform: uppercase; letter-spacing: .08em; margin-bottom: 6px; }
+  .set { margin-bottom: 8px; }
+  .set .n { color: var(--dim); text-align: center; font-family: Mono, monospace; }
+  .check { width: 46px; height: 46px; border-radius: var(--r); border: 1px solid #fff; background: #000; padding: 0; font-size: 22px; color: #000; }
+  .check.on { background: #fff; }
+  .set.done input { color: var(--dim); }
+  .exname { display: grid; grid-template-columns: 1fr 40px; gap: 8px; align-items: center; }
+  .x { background: none; border: 0; color: var(--dim); font-size: 20px; padding: 6px; }
+
+  /* run */
+  .seg { display: grid; grid-template-columns: 1fr 1fr; border: 1px solid #fff; border-radius: var(--r); overflow: hidden; }
+  .seg button { border: 0; border-radius: 0; background: #000; text-transform: uppercase; letter-spacing: .08em; font-size: 15px; padding: 14px; }
+  .seg button.on { background: #fff; color: #000; font-weight: 700; }
+  .field { margin-bottom: 18px; }
+  .field .label { margin-bottom: 6px; }
+  .time { display: grid; grid-template-columns: 1fr auto 1fr auto 1fr; gap: 6px; align-items: center; color: var(--dim); }
+  .tag { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; border: 1px solid var(--line); border-radius: 3px; padding: 2px 6px; color: var(--dim); }
+  .big { font-family: Mono, monospace; font-size: 22px; }
+  .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 18px; }
+  .tile { border: 1px solid var(--line); border-radius: var(--r); padding: 14px; background: var(--card); }
 </style>
 </head>
 <body>
@@ -63,7 +80,7 @@
 <script>
 /* ---------- storage ---------- */
 const KEY = 'lift-data-v1';
-const blank = { workouts: [], sessions: [], active: null, unit: 'lb' };
+const blank = { workouts: [], sessions: [], runs: [], active: null };
 let db;
 try { db = Object.assign({}, blank, JSON.parse(localStorage.getItem(KEY)) || {}); } catch { db = { ...blank }; }
 const save = () => localStorage.setItem(KEY, JSON.stringify(db));
@@ -74,169 +91,171 @@ if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
 const $app = document.getElementById('app');
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const wById = id => db.workouts.find(w => w.id === id);
-const fmtDate = t => new Date(t).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
+const fmtDate = t => new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+const fmtDay = t => new Date(t).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+const num = v => v === '' || v == null ? null : Number(v);
 
-// Most recent saved sets for an exercise (matched by id, then by name)
-function lastFor(ex) {
+// All completed sets for an exercise, matched by id or name, newest session first
+function history(ex) {
+  const out = [];
   for (let i = db.sessions.length - 1; i >= 0; i--) {
     const s = db.sessions[i];
     const e = s.entries.find(e => e.exId === ex.id) || s.entries.find(e => e.name.toLowerCase() === ex.name.toLowerCase());
-    if (e && e.sets.some(x => x.done)) return { date: s.date, sets: e.sets.filter(x => x.done) };
+    if (e) { const sets = e.sets.filter(x => x.done); if (sets.length) out.push({ date: s.date, sets }); }
   }
-  return null;
+  return out;
 }
-function summarize(sets) {
-  // "3×10 @ 135" when uniform, otherwise "10@135, 8@145, ..."
-  const u = db.unit;
-  const same = sets.every(s => s.reps === sets[0].reps && s.weight === sets[0].weight);
-  if (same) return `${sets.length}×${sets[0].reps}` + (sets[0].weight ? ` @ ${sets[0].weight} ${u}` : '');
-  return sets.map(s => s.reps + (s.weight ? `@${s.weight}` : '')).join(', ') + (sets.some(s => s.weight) ? ` ${u}` : '');
+const lastFor = ex => history(ex)[0] || null;
+function bestFor(ex) {
+  // Heaviest set; ties go to more reps
+  let best = null;
+  for (const h of history(ex)) for (const s of h.sets) {
+    const w = Number(s.weight) || 0, r = Number(s.reps) || 0;
+    if (!best || w > best.weight || (w === best.weight && r > best.reps)) best = { weight: w, reps: r, date: h.date };
+  }
+  return best;
 }
+const setStr = s => (s.weight ? `${s.weight}×${s.reps}` : `${s.reps} reps`);
+const lastStr = l => l ? l.sets.map(setStr).join(', ') : '—';
+const bestStr = b => b ? `${b.weight ? b.weight + ' lb × ' + b.reps : b.reps + ' reps'} · ${fmtDate(b.date)}` : '—';
+const statsBlock = ex => {
+  const l = lastFor(ex), b = bestFor(ex);
+  return `<div class="stats mono"><span class="k">Last</span><span>${esc(lastStr(l))}${l ? ` <span class="sub">· ${fmtDate(l.date)}</span>` : ''}</span>
+    <span class="k">Best</span><span>${esc(bestStr(b))}</span></div>`;
+};
 
 /* ---------- router ---------- */
 let view = db.active ? { name: 'session' } : { name: 'home' };
 function go(v) { view = v; render(); window.scrollTo(0, 0); }
-function render() { ({ home, workout, edit, session }[view.name])(); }
+function render() { ({ home, lift, workout, edit, session, run, runForm, stats }[view.name])(); }
+const back = (to, label = 'Back') => `<button class="link" onclick='go(${JSON.stringify(to)})'>‹ ${label}</button>`;
 
 /* ---------- home ---------- */
 function home() {
+  $app.innerHTML = `<div class="home">
+    <button onclick="go({name:'lift'})">Lift</button>
+    <button onclick="go({name:'run'})">Run</button>
+    <button onclick="go({name:'stats'})">Statistics</button></div>`;
+}
+
+/* ---------- lift: workout list ---------- */
+function lift() {
   const rows = db.workouts.map(w => {
     const last = db.sessions.filter(s => s.workoutId === w.id).pop();
     return `<div class="row" onclick="go({name:'workout',id:'${w.id}'})">
       <div class="grow"><div>${esc(w.name)}</div>
-      <div class="sub">${w.exercises.length} exercise${w.exercises.length === 1 ? '' : 's'}${last ? ' · last ' + fmtDate(last.date) : ''}</div></div>
+      <div class="sub">${w.exercises.length} exercise${w.exercises.length === 1 ? '' : 's'}${last ? ' · last ' + fmtDay(last.date) : ''}</div></div>
       <span class="sub">›</span></div>`;
   }).join('');
-  $app.innerHTML = `
-    <header><h1>Workouts</h1>
-      <div class="units">${['lb', 'kg'].map(u => `<button class="${db.unit === u ? 'on' : ''}" onclick="db.unit='${u}';save();render()">${u}</button>`).join('')}</div>
-    </header>
-    ${db.workouts.length ? `<div class="list">${rows}</div>` : `<div class="empty">No workouts yet.<br>Create one like "Push Day" or "Legs".</div>`}
+  $app.innerHTML = `<header>${back({ name: 'home' }, 'Home')}</header><h1>Lift</h1>
+    ${db.workouts.length ? `<div class="list">${rows}</div>` : `<div class="empty">No workouts yet.<br>Create one like "Push Day".</div>`}
     <div class="bottom"><button class="primary" onclick="newWorkout()">+ New workout</button></div>`;
 }
 function newWorkout() {
   const w = { id: uid(), name: '', exercises: [] };
-  db.workouts.push(w); save();
-  go({ name: 'edit', id: w.id, isNew: true });
+  db.workouts.push(w); save(); go({ name: 'edit', id: w.id, isNew: true });
 }
 
 /* ---------- workout detail ---------- */
 function workout() {
-  const w = wById(view.id); if (!w) return go({ name: 'home' });
-  const rows = w.exercises.map(ex => {
-    const l = lastFor(ex);
-    return `<div class="row"><div class="grow"><div>${esc(ex.name)}</div>
-      <div class="sub">${l ? 'Last: ' + summarize(l.sets) : `Target ${ex.sets}×${ex.reps}`}</div></div></div>`;
-  }).join('');
-  $app.innerHTML = `
-    <header><button class="link" onclick="go({name:'home'})">‹ Back</button><span style="flex:1"></span>
+  const w = wById(view.id); if (!w) return go({ name: 'lift' });
+  const rows = w.exercises.map(ex => `<div class="row" style="display:block"><div>${esc(ex.name)}</div>${statsBlock(ex)}</div>`).join('');
+  $app.innerHTML = `<header>${back({ name: 'lift' }, 'Lift')}<span class="spacer"></span>
       <button class="link" onclick="go({name:'edit',id:'${w.id}'})">Edit</button></header>
-    <h1 style="margin:0 0 4px;font-size:28px">${esc(w.name)}</h1>
+    <h1>${esc(w.name)}</h1>
     ${w.exercises.length ? `<div class="list">${rows}</div>` : `<div class="empty">No exercises yet. Tap Edit to add some.</div>`}
-    <div class="bottom"><button class="primary" ${w.exercises.length ? '' : 'disabled style="opacity:.4"'} onclick="startSession('${w.id}')">Start workout</button></div>`;
+    <div class="bottom"><button class="primary" ${w.exercises.length ? '' : 'disabled style="opacity:.3"'} onclick="startSession('${w.id}')">Start workout</button></div>`;
 }
 
-/* ---------- edit workout ---------- */
+/* ---------- edit workout (exercise names only) ---------- */
 function edit() {
-  const w = wById(view.id); if (!w) return go({ name: 'home' });
-  const rows = w.exercises.map((ex, i) => `
-    <div class="row exedit">
-      <input value="${esc(ex.name)}" placeholder="Exercise" oninput="setEx(${i},'name',this.value)">
-      <input type="number" inputmode="numeric" value="${ex.sets}" oninput="setEx(${i},'sets',this.value)">
-      <input type="number" inputmode="numeric" value="${ex.reps}" oninput="setEx(${i},'reps',this.value)">
-      <button class="icon" onclick="delEx(${i})">✕</button>
-    </div>`).join('');
-  $app.innerHTML = `
-    <header><h1>${view.isNew ? 'New workout' : 'Edit workout'}</h1>
-      <button class="link" onclick="doneEdit()">Done</button></header>
-    <input id="wname" value="${esc(w.name)}" placeholder="Workout name (e.g. Push Day)" oninput="wById('${w.id}').name=this.value;save()">
-    <div style="height:14px"></div>
-    ${w.exercises.length ? `<div class="labels"><span>Exercise</span><span>Sets</span><span>Reps</span><span></span></div>` : ''}
+  const w = wById(view.id); if (!w) return go({ name: 'lift' });
+  const rows = w.exercises.map((ex, i) => `<div class="row exname">
+      <input value="${esc(ex.name)}" placeholder="Exercise" oninput="wById(view.id).exercises[${i}].name=this.value;save()">
+      <button class="x" onclick="delEx(${i})">✕</button></div>`).join('');
+  $app.innerHTML = `<header><span class="spacer"></span><button class="link" onclick="doneEdit()">Done</button></header>
+    <h1>${view.isNew ? 'New workout' : 'Edit workout'}</h1>
+    <div class="field"><div class="label">Name</div>
+      <input id="wname" value="${esc(w.name)}" placeholder="e.g. Push Day" oninput="wById('${w.id}').name=this.value;save()"></div>
+    <div class="label" style="margin-bottom:6px">Exercises</div>
     <div class="list">${rows}
-      <div class="row"><input id="newex" placeholder="Add exercise…" onkeydown="if(event.key==='Enter')addEx()">
+      <div class="row exname"><input id="newex" placeholder="Add exercise…" enterkeyhint="done" onkeydown="if(event.key==='Enter')addEx()">
       <button class="link" onclick="addEx()">Add</button></div></div>
-    ${view.isNew ? '' : `<button class="danger" style="width:100%" onclick="delWorkout()">Delete workout</button>`}`;
+    ${view.isNew ? '' : `<button class="quiet" style="width:100%" onclick="delWorkout()">Delete workout</button>`}`;
   if (view.isNew && !w.name) document.getElementById('wname').focus();
   if (view.focusNew) { document.getElementById('newex').focus(); view.focusNew = false; }
 }
-function setEx(i, k, v) {
-  const w = wById(view.id);
-  w.exercises[i][k] = k === 'name' ? v : Math.max(1, parseInt(v) || 1);
-  save();
-}
 function addEx() {
-  const inp = document.getElementById('newex'), name = inp.value.trim();
-  if (!name) return;
-  wById(view.id).exercises.push({ id: uid(), name, sets: 3, reps: 10 });
-  save(); view.focusNew = true; render();
+  const inp = document.getElementById('newex'), name = inp.value.trim(); if (!name) return;
+  wById(view.id).exercises.push({ id: uid(), name }); save(); view.focusNew = true; render();
 }
 function delEx(i) { wById(view.id).exercises.splice(i, 1); save(); render(); }
 function delWorkout() {
-  if (!confirm('Delete this workout? Your past sessions stay saved.')) return;
-  db.workouts = db.workouts.filter(w => w.id !== view.id); save(); go({ name: 'home' });
+  if (!confirm('Delete this workout? Past sessions stay saved.')) return;
+  db.workouts = db.workouts.filter(w => w.id !== view.id); save(); go({ name: 'lift' });
 }
 function doneEdit() {
   const w = wById(view.id);
   w.exercises = w.exercises.filter(e => e.name.trim());
   if (!w.name.trim()) {
-    if (!w.exercises.length) { db.workouts = db.workouts.filter(x => x !== w); save(); return go({ name: 'home' }); }
+    if (!w.exercises.length) { db.workouts = db.workouts.filter(x => x !== w); save(); return go({ name: 'lift' }); }
     w.name = 'Workout';
   }
   save(); go({ name: 'workout', id: w.id });
 }
 
-/* ---------- active session ---------- */
+/* ---------- active lift session ---------- */
 function startSession(wid) {
   const w = wById(wid);
-  db.active = {
-    workoutId: wid, name: w.name, start: Date.now(),
+  db.active = { workoutId: wid, name: w.name, start: Date.now(),
     entries: w.exercises.map(ex => {
       const l = lastFor(ex);
-      // Prefill with last session's numbers, falling back to the target sets × reps
-      const sets = l ? l.sets.map(s => ({ reps: s.reps, weight: s.weight, done: false }))
-                     : Array.from({ length: ex.sets }, () => ({ reps: ex.reps, weight: '', done: false }));
-      return { exId: ex.id, name: ex.name, last: l ? summarize(l.sets) + ' · ' + fmtDate(l.date) : null, sets };
-    })
-  };
+      // Boxes start empty; last time's numbers show greyed out as a guide
+      const sets = (l ? l.sets : [{ weight: '', reps: '' }]).map(s => ({ weight: '', reps: '', pw: s.weight, pr: s.reps, done: false }));
+      return { exId: ex.id, name: ex.name, sets };
+    }) };
   save(); go({ name: 'session' });
 }
 function session() {
   const a = db.active; if (!a) return go({ name: 'home' });
   const done = a.entries.reduce((n, e) => n + e.sets.filter(s => s.done).length, 0);
   const total = a.entries.reduce((n, e) => n + e.sets.length, 0);
-  $app.innerHTML = `
-    <header><h1>${esc(a.name)}</h1><span class="timer" id="timer"></span></header>
-    <div class="sub">${done} of ${total} sets done</div>
-    ${a.entries.map((e, ei) => `
-      <div class="ex">
-        <h2>${esc(e.name)}</h2>
-        <div class="last">${e.last ? 'Last: ' + esc(e.last) : 'First time, no history yet'}</div>
-        <div class="cols"><span>Set</span><span>${db.unit}</span><span>Reps</span><span></span></div>
-        ${e.sets.map((s, si) => `
-          <div class="set ${s.done ? 'done' : ''}">
+  const w = wById(a.workoutId);
+  $app.innerHTML = `<header><span class="sub mono" id="timer"></span><span class="spacer"></span><span class="sub mono">${done}/${total} sets</span></header>
+    <h1>${esc(a.name)}</h1>
+    ${a.entries.map((e, ei) => {
+      const ex = (w && w.exercises.find(x => x.id === e.exId)) || { id: e.exId, name: e.name };
+      return `<div class="ex"><h2>${esc(e.name)}</h2>${statsBlock(ex)}
+        <div class="grid4 cols"><span>Set</span><span>lb</span><span>Reps</span><span></span></div>
+        ${e.sets.map((s, si) => `<div class="grid4 set ${s.done ? 'done' : ''}">
             <span class="n">${si + 1}</span>
-            <input type="number" inputmode="decimal" value="${s.weight}" placeholder="—" oninput="setSet(${ei},${si},'weight',this.value)">
-            <input type="number" inputmode="numeric" value="${s.reps}" oninput="setSet(${ei},${si},'reps',this.value)">
-            <button class="check ${s.done ? 'on' : ''}" onclick="toggle(${ei},${si})">${s.done ? '✓' : ''}</button>
-          </div>`).join('')}
+            <input class="num" type="text" inputmode="decimal" value="${s.weight ?? ''}" placeholder="${s.pw ?? ''}" onfocus="this.select()" oninput="setSet(${ei},${si},'weight',this.value)">
+            <input class="num" type="text" inputmode="numeric" value="${s.reps ?? ''}" placeholder="${s.pr ?? ''}" onfocus="this.select()" oninput="setSet(${ei},${si},'reps',this.value)">
+            <button class="check ${s.done ? 'on' : ''}" onclick="toggle(${ei},${si})">${s.done ? '✓' : ''}</button></div>`).join('')}
         <button class="link" onclick="addSet(${ei})">+ Set</button>
-        ${e.sets.length > 1 ? `<button class="link" style="color:var(--dim)" onclick="removeSet(${ei})">− Set</button>` : ''}
-      </div>`).join('')}
-    <button class="danger" style="width:100%;margin-top:8px" onclick="cancelSession()">Discard workout</button>
+        ${e.sets.length > 1 ? `<button class="quiet" onclick="removeSet(${ei})">− Set</button>` : ''}</div>`;
+    }).join('')}
+    <button class="quiet" style="width:100%;margin-top:8px" onclick="cancelSession()">Discard workout</button>
     <div class="bottom"><button class="primary" onclick="finishSession()">Finish workout</button></div>`;
   tick();
 }
-function setSet(ei, si, k, v) { db.active.entries[ei].sets[si][k] = v === '' ? '' : Number(v); save(); }
-function toggle(ei, si) { const s = db.active.entries[ei].sets[si]; s.done = !s.done; save(); keepScroll(); }
+function setSet(ei, si, k, v) { db.active.entries[ei].sets[si][k] = v.replace(/[^0-9.]/g, ''); save(); }
+function toggle(ei, si) {
+  const s = db.active.entries[ei].sets[si];
+  s.done = !s.done;
+  // Ticking an empty box means "same as last time"
+  if (s.done) { if (s.weight === '' && s.pw != null) s.weight = String(s.pw); if (s.reps === '' && s.pr != null) s.reps = String(s.pr); }
+  save(); keepScroll();
+}
 function addSet(ei) {
-  const sets = db.active.entries[ei].sets, p = sets[sets.length - 1] || { reps: 10, weight: '' };
-  sets.push({ reps: p.reps, weight: p.weight, done: false }); save(); keepScroll();
+  const sets = db.active.entries[ei].sets, p = sets[sets.length - 1] || {};
+  sets.push({ weight: '', reps: '', pw: p.weight || p.pw || '', pr: p.reps || p.pr || '', done: false }); save(); keepScroll();
 }
 function removeSet(ei) { db.active.entries[ei].sets.pop(); save(); keepScroll(); }
 function keepScroll() { const y = window.scrollY; render(); window.scrollTo(0, y); }
 function cancelSession() {
   if (!confirm('Discard this workout? Nothing will be saved.')) return;
-  db.active = null; save(); go({ name: 'home' });
+  const wid = db.active.workoutId; db.active = null; save(); go({ name: 'workout', id: wid });
 }
 function finishSession() {
   const a = db.active;
@@ -244,10 +263,9 @@ function finishSession() {
   db.sessions.push({ id: uid(), workoutId: a.workoutId, name: a.name, date: Date.now(),
     duration: Math.round((Date.now() - a.start) / 60000),
     entries: a.entries.map(e => ({ exId: e.exId, name: e.name,
-      sets: e.sets.map(s => ({ reps: Number(s.reps) || 0, weight: s.weight === '' ? '' : Number(s.weight), done: s.done })) })),
+      sets: e.sets.map(s => ({ weight: num(s.weight) ?? '', reps: num(s.reps) ?? 0, done: s.done })) })),
     notes: null });
-  db.active = null; save();
-  go({ name: 'workout', id: a.workoutId });
+  db.active = null; save(); go({ name: 'workout', id: a.workoutId });
 }
 let timerId;
 function tick() {
@@ -256,6 +274,78 @@ function tick() {
   const m = Math.floor((Date.now() - db.active.start) / 60000);
   el.textContent = m < 60 ? m + ' min' : Math.floor(m / 60) + 'h ' + (m % 60) + 'm';
   timerId = setTimeout(tick, 15000);
+}
+
+/* ---------- run ---------- */
+const fmtTime = sec => { const h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60), s = Math.round(sec % 60);
+  return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(s).padStart(2, '0'); };
+const pace = r => r.miles > 0 ? fmtTime(r.secs / r.miles) + ' /mi' : '—';
+function run() {
+  const runs = [...db.runs].sort((a, b) => b.date - a.date);
+  const last = runs[0];
+  const best = runs.filter(r => r.miles > 0).sort((a, b) => a.secs / a.miles - b.secs / b.miles)[0];
+  const longest = [...runs].sort((a, b) => b.miles - a.miles)[0];
+  const rows = runs.map(r => `<div class="row" onclick="go({name:'runForm',id:'${r.id}'})">
+      <div class="grow"><div class="mono">${r.miles} mi · ${fmtTime(r.secs)}</div>
+      <div class="sub">${fmtDay(r.date)} · ${pace(r)}</div></div><span class="tag">${r.place}</span></div>`).join('');
+  $app.innerHTML = `<header>${back({ name: 'home' }, 'Home')}</header><h1>Run</h1>
+    ${runs.length ? `<div class="tiles">
+      <div class="tile"><div class="label">Last</div><div class="big">${last.miles} mi</div><div class="sub">${pace(last)}</div></div>
+      <div class="tile"><div class="label">Best pace</div><div class="big">${best ? fmtTime(best.secs / best.miles) : '—'}</div><div class="sub">longest ${longest.miles} mi</div></div>
+    </div><div class="list">${rows}</div>` : `<div class="empty">No runs yet.</div>`}
+    <div class="bottom"><button class="primary" onclick="go({name:'runForm'})">+ Log run</button></div>`;
+}
+let draft;
+function runForm() {
+  const r = view.id && db.runs.find(x => x.id === view.id);
+  if (!draft || draft.key !== (view.id || 'new')) {
+    const s = r ? r.secs : 0;
+    draft = { key: view.id || 'new', miles: r ? String(r.miles) : '', h: r && s >= 3600 ? String(Math.floor(s / 3600)) : '',
+      m: r ? String(Math.floor(s % 3600 / 60)) : '', s: r ? String(s % 60) : '', place: r ? r.place : 'outdoor' };
+  }
+  const d = draft;
+  $app.innerHTML = `<header>${back({ name: 'run' }, 'Run')}</header><h1>${r ? 'Edit run' : 'Log run'}</h1>
+    <div class="field"><div class="seg">
+      <button class="${d.place === 'outdoor' ? 'on' : ''}" onclick="draft.place='outdoor';render()">Outdoor</button>
+      <button class="${d.place === 'indoor' ? 'on' : ''}" onclick="draft.place='indoor';render()">Indoor</button></div></div>
+    <div class="field"><div class="label">Distance (miles)</div>
+      <input class="num" type="text" inputmode="decimal" placeholder="0.00" value="${d.miles}" oninput="draft.miles=this.value;showPace()"></div>
+    <div class="field"><div class="label">Time</div>
+      <div class="time">
+        <input class="num" type="text" inputmode="numeric" placeholder="h" value="${d.h}" oninput="draft.h=this.value;showPace()"><span>:</span>
+        <input class="num" type="text" inputmode="numeric" placeholder="min" value="${d.m}" oninput="draft.m=this.value;showPace()"><span>:</span>
+        <input class="num" type="text" inputmode="numeric" placeholder="sec" value="${d.s}" oninput="draft.s=this.value;showPace()"></div></div>
+    <div class="field"><div class="label">Pace</div><div class="big" id="pace">—</div></div>
+    ${r ? `<button class="quiet" style="width:100%" onclick="delRun('${r.id}')">Delete run</button>` : ''}
+    <div class="bottom"><button class="primary" onclick="saveRun()">Save run</button></div>`;
+  showPace();
+}
+const draftSecs = () => (Number(draft.h) || 0) * 3600 + (Number(draft.m) || 0) * 60 + (Number(draft.s) || 0);
+function showPace() {
+  const mi = Number(draft.miles), secs = draftSecs(), el = document.getElementById('pace');
+  if (el) el.textContent = mi > 0 && secs > 0 ? fmtTime(secs / mi) + ' /mi' : '—';
+}
+function saveRun() {
+  const mi = Number(draft.miles), secs = draftSecs();
+  if (!(mi > 0) || !(secs > 0)) return alert('Enter a distance and a time.');
+  const r = view.id && db.runs.find(x => x.id === view.id);
+  if (r) Object.assign(r, { miles: mi, secs, place: draft.place });
+  else db.runs.push({ id: uid(), date: Date.now(), miles: mi, secs, place: draft.place, notes: null });
+  draft = null; save(); go({ name: 'run' });
+}
+function delRun(id) { if (!confirm('Delete this run?')) return; db.runs = db.runs.filter(r => r.id !== id); draft = null; save(); go({ name: 'run' }); }
+
+/* ---------- statistics (graphs and notes come in step 3) ---------- */
+function stats() {
+  const miles = db.runs.reduce((n, r) => n + r.miles, 0);
+  $app.innerHTML = `<header>${back({ name: 'home' }, 'Home')}</header><h1>Statistics</h1>
+    <div class="tiles">
+      <div class="tile"><div class="label">Lift sessions</div><div class="big">${db.sessions.length}</div></div>
+      <div class="tile"><div class="label">Runs</div><div class="big">${db.runs.length}</div></div>
+      <div class="tile"><div class="label">Miles run</div><div class="big">${miles.toFixed(1)}</div></div>
+      <div class="tile"><div class="label">Workouts</div><div class="big">${db.workouts.length}</div></div>
+    </div>
+    <div class="sub">Graphs and how-you-felt trends arrive once workout notes are added.</div>`;
 }
 
 render();

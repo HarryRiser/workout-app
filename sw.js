@@ -1,6 +1,7 @@
 // Caches the app so it opens with no signal. Bump VERSION when files change.
-const VERSION = 'lift-v1';
-const FILES = ['./', './index.html', './manifest.json', './icon-180.png', './icon-512.png'];
+const VERSION = 'workout-v2';
+const FILES = ['./', './index.html', './manifest.json', './icon-180.png', './icon-512.png',
+  './fonts/InterDisplay-Medium.woff2', './fonts/InterDisplay-Bold.woff2', './fonts/JetBrainsMono-Medium.woff2'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(VERSION).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));
