@@ -1,6 +1,6 @@
 // Offline support. The page itself is fetched fresh when there's signal (falls back to the
 // saved copy when offline); fonts and icons come from the saved copy. Bump VERSION on every change.
-const VERSION = 'workout-v13';
+const VERSION = 'workout-v14';
 const FILES = ['./', './index.html', './manifest.json', './icon-180.png', './icon-512.png',
   './fonts/InterDisplay-Medium.woff2', './fonts/InterDisplay-Bold.woff2', './fonts/JetBrainsMono-Medium.woff2'];
 

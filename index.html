@@ -103,7 +103,7 @@
 <body>
 <div id="app"></div>
 <script>
-const APP_VERSION = 13;  // keep in step with VERSION in sw.js
+const APP_VERSION = 14;  // keep in step with VERSION in sw.js
 /* ---------- storage ---------- */
 const KEY = 'lift-data-v1';
 const blank = { workouts: [], sessions: [], runs: [], active: null };
@@ -145,11 +145,11 @@ function bestFor(ex) {
 }
 const setStr = s => (s.weight ? `${s.weight}×${s.reps}` : `${s.reps} reps`);
 const lastStr = l => l ? l.sets.map(setStr).join(', ') : '—';
-const bestStr = b => b ? `${b.weight ? b.weight + ' lb × ' + b.reps : b.reps + ' reps'} · ${fmtDate(b.date)}` : '—';
+const bestStr = b => b ? (b.weight ? b.weight + ' lb × ' + b.reps : b.reps + ' reps') : '—';
 const statsBlock = ex => {
   const l = lastFor(ex), b = bestFor(ex);
   return `<div class="stats mono"><span class="k">Last</span><span>${esc(lastStr(l))}${l ? ` <span class="sub">· ${fmtDate(l.date)}</span>` : ''}</span>
-    <span class="k">Best</span><span>${esc(bestStr(b))}</span></div>`;
+    <span class="k">Best</span><span>${esc(bestStr(b))}${b ? ` <span class="sub">· ${fmtDate(b.date)}</span>` : ''}</span></div>`;
 };
 
 /* ---------- drag to reorder: press and drag the ≡ handle ---------- */
