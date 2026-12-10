@@ -99,6 +99,7 @@
 <body>
 <div id="app"></div>
 <script>
+const APP_VERSION = 10;  // keep in step with VERSION in sw.js
 /* ---------- storage ---------- */
 const KEY = 'lift-data-v1';
 const blank = { workouts: [], sessions: [], runs: [], active: null };
@@ -218,7 +219,8 @@ function backup() {
       <div class="grow"><div>Back up after every workout</div><div class="sub">Opens Save to Files when you finish a lift or save a run</div></div>
       <button class="check ${b.auto ? 'on' : ''}" onclick="bk().auto=!bk().auto;save();render()">${b.auto ? '✓' : ''}</button></div>
     <label class="quiet" style="display:block;text-align:center;padding:14px;color:var(--dim);text-transform:uppercase;letter-spacing:.06em;font-size:14px">
-      Restore from a backup file<input type="file" accept=".json,application/json" style="display:none" onchange="restore(this.files[0])"></label>`;
+      Restore from a backup file<input type="file" accept=".json,application/json" style="display:none" onchange="restore(this.files[0])"></label>
+    <div class="sub" style="text-align:center;margin-top:20px">App version ${APP_VERSION}</div>`;
 }
 function restore(file) {
   if (!file) return;
@@ -624,7 +626,16 @@ function runStats() {
 }
 
 render();
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+// Updates: check for a new version whenever the app is opened, and reload once it's installed.
+// Everything is saved as you go, so a reload never loses an in-progress workout.
+if ('serviceWorker' in navigator) {
+  const hadController = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(reg => {
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') reg.update(); });
+  });
+  let reloaded = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadController && !reloaded) { reloaded = true; location.reload(); } });
+}
 </script>
 </body>
 </html>
