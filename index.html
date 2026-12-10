@@ -59,6 +59,7 @@
   .check { width: 46px; height: 46px; border-radius: var(--r); border: 1px solid #fff; background: #000; padding: 0; font-size: 22px; color: #000; }
   .check.on { background: #fff; }
   .set.done input { color: var(--dim); }
+  .sub-btn { background: #000; border: 1px solid #fff; padding: 8px 12px; font-size: 13px; text-transform: uppercase; letter-spacing: .06em; margin-left: 6px; }
   .exname { display: grid; grid-template-columns: 1fr 40px; gap: 8px; align-items: center; }
   .x { background: none; border: 0; color: var(--dim); font-size: 20px; padding: 6px; }
 
@@ -275,7 +276,7 @@ function startSession(wid) {
       const sets = (l ? l.sets : [{ weight: '', reps: '' }]).map(s => ({ weight: '', reps: '', pw: s.weight, pr: s.reps, done: false }));
       return { exId: ex.id, name: ex.name, sets };
     }) };
-  save(); go({ name: 'session' });
+  subOpen = null; save(); go({ name: 'session' });
 }
 function session() {
   const a = db.active; if (!a) return go({ name: 'home' });
@@ -286,7 +287,7 @@ function session() {
     <h1>${esc(a.name)}</h1>
     ${a.entries.map((e, ei) => {
       const ex = (w && w.exercises.find(x => x.id === e.exId)) || { id: e.exId, name: e.name };
-      return `<div class="ex"><div style="display:flex;align-items:center"><h2 class="grow">${esc(e.name)}</h2>
+      return `<div class="ex">${e.subFor ? `<div class="label" style="margin-bottom:2px">Sub for ${esc(e.subFor)}</div>` : ''}<div style="display:flex;align-items:center"><h2 class="grow">${esc(e.name)}</h2>
         <button class="x" onclick="removeEx(${ei})">✕</button></div>${statsBlock(ex)}
         <div class="grid4 cols"><span>Set</span><span>lb</span><span>Reps</span><span></span></div>
         ${e.sets.map((s, si) => `<div class="grid4 set ${s.done ? 'done' : ''}">
@@ -294,8 +295,15 @@ function session() {
             <input class="num" type="text" inputmode="decimal" value="${s.weight ?? ''}" placeholder="${s.pw ?? ''}" onfocus="this.select()" oninput="setSet(${ei},${si},'weight',this.value)">
             <input class="num" type="text" inputmode="numeric" value="${s.reps ?? ''}" placeholder="${s.pr ?? ''}" onfocus="this.select()" oninput="setSet(${ei},${si},'reps',this.value)">
             <button class="check ${s.done ? 'on' : ''}" onclick="toggle(${ei},${si})">${s.done ? '✓' : ''}</button></div>`).join('')}
-        <button class="link" onclick="addSet(${ei})">+ Set</button>
-        ${e.sets.length > 1 ? `<button class="quiet" onclick="removeSet(${ei})">− Set</button>` : ''}</div>`;
+        <div style="display:flex;align-items:center">
+          <button class="link" onclick="addSet(${ei})">+ Set</button>
+          ${e.sets.length > 1 ? `<button class="quiet" onclick="removeSet(${ei})">− Set</button>` : ''}
+          <span class="spacer"></span>
+          ${e.subFor ? `<button class="quiet" onclick="unsub(${ei})">Undo sub</button>` : ''}
+          <button class="sub-btn" onclick="subOpen=${subOpen === ei ? 'null' : ei};keepScroll();${subOpen === ei ? '' : `setTimeout(()=>{const i=document.getElementById('subin');i&&i.focus()},50)`}">⇄ Sub</button></div>
+        ${subOpen === ei ? `<div class="exname" style="margin:6px 0 8px">
+          <input id="subin" list="exnames" placeholder="Swap ${esc(e.name)} for…" enterkeyhint="done" onkeydown="if(event.key==='Enter')doSub(${ei})">
+          <button class="link" onclick="doSub(${ei})">Swap</button></div>` : ''}</div>`;
     }).join('')}
     <div class="list" style="margin-top:12px"><div class="row exname">
       <input id="addex" list="exnames" placeholder="Add exercise…" enterkeyhint="done" onkeydown="if(event.key==='Enter')addSessionEx()">
@@ -324,6 +332,24 @@ function allExNames() {
   db.sessions.forEach(s => s.entries.forEach(e => m.set(e.name.toLowerCase(), e.name)));
   return [...m.values()].sort();
 }
+// Swap a lift for today only. The new lift is tracked like any other; the saved workout is unchanged.
+let subOpen = null;
+function newEntry(name) {
+  const known = db.workouts.flatMap(w => w.exercises).find(e => e.name.toLowerCase() === name.toLowerCase());
+  const ex = known || { id: uid(), name };
+  const l = lastFor(ex);
+  const sets = (l ? l.sets : [{ weight: '', reps: '' }]).map(s => ({ weight: '', reps: '', pw: s.weight, pr: s.reps, done: false }));
+  return { exId: ex.id, name: ex.name, sets };
+}
+function doSub(ei) {
+  const name = document.getElementById('subin').value.trim(); if (!name) return;
+  const old = db.active.entries[ei];
+  if (old.sets.some(s => s.done) && !confirm(`Swap out ${old.name}? Its checked sets won't be saved.`)) return;
+  const orig = old.subFor ? old.orig : old;
+  db.active.entries[ei] = { ...newEntry(name), subFor: orig.name, orig };
+  subOpen = null; save(); keepScroll();
+}
+function unsub(ei) { db.active.entries[ei] = db.active.entries[ei].orig; save(); keepScroll(); }
 // Adds a lift to today's session only; the saved workout stays as it is
 function addSessionEx() {
   const name = document.getElementById('addex').value.trim(); if (!name) return;
@@ -350,7 +376,7 @@ function finishSession() {
   if (!a.entries.some(e => e.sets.some(s => s.done)) && !confirm('No sets are checked off. Finish anyway?')) return;
   db.sessions.push({ id: uid(), workoutId: a.workoutId, name: a.name, date: Date.now(),
     duration: Math.round((Date.now() - a.start) / 60000),
-    entries: a.entries.map(e => ({ exId: e.exId, name: e.name,
+    entries: a.entries.map(e => ({ exId: e.exId, name: e.name, ...(e.subFor ? { subFor: e.subFor } : {}),
       sets: e.sets.map(s => ({ weight: num(s.weight) ?? '', reps: num(s.reps) ?? 0, done: s.done })) })),
     notes: null });
   db.active = null; save(); go({ name: 'note', id: db.sessions[db.sessions.length - 1].id });
@@ -454,8 +480,8 @@ function stats() {
 function statItems() {
   const items = [{ type: 'run', key: 'run', name: 'Run', sub: `${db.runs.length} run${db.runs.length === 1 ? '' : 's'}` }];
   db.workouts.forEach(w => items.push({ type: 'workout', key: w.id, name: w.name,
-    sub: `Workout · ${db.sessions.filter(s => s.workoutId === w.id).length} sessions` }));
-  allExNames().forEach(n => items.push({ type: 'lift', key: n, name: n, sub: `Lift · ${history({ id: null, name: n }).length} sessions` }));
+    sub: (k => `Workout · ${k} session${k === 1 ? '' : 's'}`)(db.sessions.filter(s => s.workoutId === w.id).length) }));
+  allExNames().forEach(n => items.push({ type: 'lift', key: n, name: n, sub: (k => `Lift · ${k} session${k === 1 ? '' : 's'}`)(history({ id: null, name: n }).length) }));
   return items;
 }
 function statList() {
