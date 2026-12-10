@@ -15,15 +15,16 @@
   @font-face { font-family: Disp; src: url(fonts/InterDisplay-Medium.woff2) format('woff2'); font-weight: 500; }
   @font-face { font-family: Disp; src: url(fonts/InterDisplay-Bold.woff2) format('woff2'); font-weight: 700; }
   @font-face { font-family: Mono; src: url(fonts/JetBrainsMono-Medium.woff2) format('woff2'); font-weight: 500; }
-  :root { --bg: #000; --card: #0c0c0c; --line: #2a2a2a; --text: #fff; --dim: #8c8c8c; --r: 4px; }
+  :root { --bg: #000; --card: #0c0c0c; --line: #2a2a2a; --text: #fff; --dim: #8c8c8c; --soft: #cfcfcf; --acc: #fff; --on-acc: #000; --bar: #4a4a4a; --ph: #5c5c5c;
+    --fd: Disp, -apple-system, sans-serif; --fm: Mono, ui-monospace, monospace; --r: 4px; }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-  html, body { margin: 0; background: var(--bg); color: var(--text); font: 500 17px/1.35 Disp, -apple-system, sans-serif; }
+  html, body { margin: 0; background: var(--bg); color: var(--text); font: 500 17px/1.35 var(--fd); }
   body { padding: env(safe-area-inset-top) 18px calc(env(safe-area-inset-bottom) + 96px); }
-  .mono { font-family: Mono, ui-monospace, monospace; }
+  .mono { font-family: var(--fm); }
   header { display: flex; align-items: center; gap: 8px; padding: 14px 0 6px; min-height: 52px; }
   h1 { margin: 4px 0 14px; font-size: 32px; font-weight: 700; letter-spacing: -0.02em; text-transform: uppercase; }
   button { font: inherit; color: inherit; background: var(--card); border: 1px solid var(--line); border-radius: var(--r); padding: 12px 16px; cursor: pointer; }
-  button.primary { background: #fff; color: #000; border-color: #fff; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; }
+  button.primary { background: var(--acc); color: var(--on-acc); border-color: var(--acc); font-weight: 700; text-transform: uppercase; letter-spacing: .06em; }
   button.link { background: none; border: 0; padding: 8px 2px; text-transform: uppercase; letter-spacing: .06em; font-size: 14px; }
   button.quiet { background: none; border: 0; color: var(--dim); text-transform: uppercase; letter-spacing: .06em; font-size: 14px; padding: 10px 4px; }
   .spacer { flex: 1; }
@@ -34,18 +35,18 @@
   .sub { color: var(--dim); font-size: 14px; }
   .empty { color: var(--dim); text-align: center; padding: 48px 10px; }
   .label { color: var(--dim); font-size: 12px; text-transform: uppercase; letter-spacing: .08em; }
-  input { font: inherit; color: var(--text); background: #000; border: 1px solid var(--line); border-radius: var(--r); padding: 12px; width: 100%; }
-  input:focus { outline: none; border-color: #fff; }
-  input::placeholder { color: #5c5c5c; }
-  input.num { font-family: Mono, monospace; font-size: 20px; text-align: center; padding: 10px 4px; }
+  input { font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: var(--r); padding: 12px; width: 100%; }
+  input:focus { outline: none; border-color: var(--acc); }
+  input::placeholder { color: var(--ph); }
+  input.num { font-family: var(--fm); font-size: 20px; text-align: center; padding: 10px 4px; }
   .bottom { position: fixed; left: 0; right: 0; bottom: 0; padding: 14px 18px calc(env(safe-area-inset-bottom) + 14px);
-    background: linear-gradient(transparent, #000 28%); display: flex; gap: 10px; }
+    background: linear-gradient(transparent, var(--bg) 28%); display: flex; gap: 10px; }
   .bottom button { flex: 1; padding: 17px; font-size: 16px; }
 
   /* home */
   .home { position: fixed; inset: 0; display: flex; flex-direction: column; justify-content: center; gap: 14px; padding: 0 28px; }
-  .home button { padding: 30px 20px; font-size: 26px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; background: #000; border: 1px solid #fff; }
-  .home button:active { background: #fff; color: #000; }
+  .home button { padding: 30px 20px; font-size: 26px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; background: var(--bg); border: 1px solid var(--acc); }
+  .home button:active { background: var(--acc); color: var(--on-acc); }
 
   /* lift */
   .stats { display: grid; grid-template-columns: 44px 1fr; gap: 2px 10px; font-size: 14px; margin: 6px 0 12px; }
@@ -55,47 +56,53 @@
   .grid4 { display: grid; grid-template-columns: 30px 1fr 1fr 48px; gap: 8px; align-items: center; }
   .cols { color: var(--dim); font-size: 11px; text-align: center; text-transform: uppercase; letter-spacing: .08em; margin-bottom: 6px; }
   .set { margin-bottom: 8px; }
-  .set .n { color: var(--dim); text-align: center; font-family: Mono, monospace; }
-  .check { width: 46px; height: 46px; border-radius: var(--r); border: 1px solid #fff; background: #000; padding: 0; font-size: 22px; color: #000; }
-  .check.on { background: #fff; }
+  .set .n { color: var(--dim); text-align: center; font-family: var(--fm); }
+  .check { width: 46px; height: 46px; border-radius: var(--r); border: 1px solid var(--acc); background: var(--bg); padding: 0; font-size: 22px; color: var(--on-acc); }
+  .check.on { background: var(--acc); }
   .set.done input { color: var(--dim); }
-  .sub-btn { background: #000; border: 1px solid #fff; padding: 8px 12px; font-size: 13px; text-transform: uppercase; letter-spacing: .06em; margin-left: 6px; }
+  .sub-btn { background: var(--bg); border: 1px solid var(--acc); padding: 8px 12px; font-size: 13px; text-transform: uppercase; letter-spacing: .06em; margin-left: 6px; }
   .handle { touch-action: none; user-select: none; -webkit-user-select: none; color: var(--dim); font-size: 22px; padding: 6px 8px; cursor: grab; }
   [data-i] { transition: transform .15s; position: relative; }
-  [data-i].dragging { transition: none; z-index: 5; box-shadow: 0 8px 24px rgba(0,0,0,.8); border-color: #fff !important; }
+  [data-i].dragging { transition: none; z-index: 5; box-shadow: 0 8px 24px rgba(0,0,0,.5); border-color: var(--acc) !important; }
   .exname3 { display: grid; grid-template-columns: 30px 1fr 40px; gap: 6px; align-items: center; }
-  .resume { display: flex; align-items: center; gap: 10px; background: #fff; color: #000; border-radius: var(--r); padding: 12px 14px; margin: 0 0 14px; cursor: pointer; }
-  .resume .sub { color: #555; }
+  .resume { display: flex; align-items: center; gap: 10px; background: var(--acc); color: var(--on-acc); border-radius: var(--r); padding: 12px 14px; margin: 0 0 14px; cursor: pointer; }
+  .resume .sub { color: var(--on-acc); opacity: .65; }
   .home .resume { margin: 0 0 8px; }
   .skipbk { flex: 0 0 40%; font-size: 13px; text-transform: uppercase; letter-spacing: .04em; padding: 12px 6px; }
+  .homelink { border: 0 !important; font-size: 13px !important; padding: 10px !important; letter-spacing: .1em !important; font-weight: 500 !important; color: var(--dim) !important; background: none !important; }
+  .choices { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .choice { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; text-align: left; padding: 14px; font-size: 14px; text-transform: uppercase; letter-spacing: .05em; }
+  .choice.on { border-color: var(--acc); box-shadow: inset 0 0 0 1px var(--acc); }
+  .swatch { display: block; width: 100%; height: 34px; border: 1px solid; border-radius: 3px; position: relative; }
+  .swatch i { position: absolute; right: 8px; top: 8px; width: 40px; height: 16px; border-radius: 2px; }
   .exname { display: grid; grid-template-columns: 1fr 40px; gap: 8px; align-items: center; }
   .x { background: none; border: 0; color: var(--dim); font-size: 20px; padding: 6px; }
 
-  textarea { font: inherit; color: var(--text); background: #000; border: 1px solid var(--line); border-radius: var(--r); padding: 12px; width: 100%; min-height: 140px; resize: none; }
-  textarea:focus { outline: none; border-color: #fff; }
+  textarea { font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: var(--r); padding: 12px; width: 100%; min-height: 140px; resize: none; }
+  textarea:focus { outline: none; border-color: var(--acc); }
 
   /* stats */
-  .head { font-family: Mono, monospace; font-size: 30px; margin: 6px 0 2px; }
-  .say { font-size: 15px; color: #cfcfcf; margin-bottom: 8px; }
+  .head { font-family: var(--fm); font-size: 30px; margin: 6px 0 2px; }
+  .say { font-size: 15px; color: var(--soft); margin-bottom: 8px; }
   svg.chart { display: block; margin-top: 6px; overflow: visible; }
-  svg.chart text { font-family: Mono, monospace; fill: var(--dim); font-size: 13px; }
-  svg.chart text.v { fill: #fff; font-size: 14px; }
+  svg.chart text { font-family: var(--fm); fill: var(--dim); font-size: 13px; }
+  svg.chart text.v { fill: var(--text); font-size: 14px; }
   .hb { display: grid; grid-template-columns: 92px 1fr 56px; gap: 10px; align-items: center; margin: 10px 0; font-size: 15px; }
-  .hb .bar { height: 22px; background: #fff; border-radius: 0 4px 4px 0; }
-  .hb .bar.dim { background: #4a4a4a; }
-  .hb .val { font-family: Mono, monospace; text-align: right; }
-  .hb .k { color: #cfcfcf; }
+  .hb .bar { height: 22px; background: var(--acc); border-radius: 0 4px 4px 0; }
+  .hb .bar.dim { background: var(--bar); }
+  .hb .val { font-family: var(--fm); text-align: right; }
+  .hb .k { color: var(--soft); }
   input[type=search] { -webkit-appearance: none; }
 
   /* run */
-  .seg { display: grid; grid-template-columns: 1fr 1fr; border: 1px solid #fff; border-radius: var(--r); overflow: hidden; }
-  .seg button { border: 0; border-radius: 0; background: #000; text-transform: uppercase; letter-spacing: .08em; font-size: 15px; padding: 14px; }
-  .seg button.on { background: #fff; color: #000; font-weight: 700; }
+  .seg { display: grid; grid-template-columns: 1fr 1fr; border: 1px solid var(--acc); border-radius: var(--r); overflow: hidden; }
+  .seg button { border: 0; border-radius: 0; background: var(--bg); text-transform: uppercase; letter-spacing: .08em; font-size: 15px; padding: 14px; }
+  .seg button.on { background: var(--acc); color: var(--on-acc); font-weight: 700; }
   .field { margin-bottom: 18px; }
   .field .label { margin-bottom: 6px; }
   .time { display: grid; grid-template-columns: 1fr auto 1fr auto 1fr; gap: 6px; align-items: center; color: var(--dim); }
   .tag { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; border: 1px solid var(--line); border-radius: 3px; padding: 2px 6px; color: var(--dim); }
-  .big { font-family: Mono, monospace; font-size: 22px; }
+  .big { font-family: var(--fm); font-size: 22px; }
   .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 18px; }
   .tile { border: 1px solid var(--line); border-radius: var(--r); padding: 14px; background: var(--card); }
 </style>
@@ -103,7 +110,7 @@
 <body>
 <div id="app"></div>
 <script>
-const APP_VERSION = 14;  // keep in step with VERSION in sw.js
+const APP_VERSION = 15;  // keep in step with VERSION in sw.js
 /* ---------- storage ---------- */
 const KEY = 'lift-data-v1';
 const blank = { workouts: [], sessions: [], runs: [], active: null };
@@ -194,14 +201,14 @@ function go(v) { view = v; render(); window.scrollTo(0, 0); }
 function render() {
   if (expireActive() && view.name === 'session') view = { name: 'home' };
   onSession = view.name === 'session';
-  ({ home, backup, lift, workout, edit, session, note, run, runForm, stats, statItem }[view.name])();
+  ({ home, settings, backup, lift, workout, edit, session, note, run, runForm, stats, statItem }[view.name])();
   // "Resume" banner on every other screen while a workout is unfinished
   if (db.active && !['session', 'note'].includes(view.name)) {
     const left = Math.max(0, Math.ceil((RESUME_MS - (Date.now() - (db.active.touched || db.active.start))) / 3600e3));
     const bar = document.createElement('div');
     bar.className = 'resume'; bar.onclick = () => go({ name: 'session' });
     bar.innerHTML = `<div class="grow"><div>${esc(db.active.name)} in progress</div><div class="sub">Auto-saves in about ${left} hr${left === 1 ? '' : 's'}</div></div><b>Resume ›</b>
-      <button class="x" style="color:#555;margin-left:4px" onclick="event.stopPropagation();cancelSession(true)">✕</button>`;
+      <button class="x" style="color:var(--on-acc);opacity:.6;margin-left:4px" onclick="event.stopPropagation();cancelSession(true)">✕</button>`;
     const home = $app.querySelector('.home');
     if (home) home.prepend(bar); else { const h = $app.querySelector('header'); h ? h.after(bar) : $app.prepend(bar); }
   }
@@ -215,7 +222,45 @@ function home() {
     <button onclick="go({name:'lift'})">Lift</button>
     <button onclick="go({name:'run'})">Run</button>
     <button onclick="go({name:'stats'})">Statistics</button>
-    <button class="quiet" style="border:0;font-size:13px;padding:10px;letter-spacing:.1em" onclick="go({name:'backup'})">Backup${backupDue() ? ' ·  not backed up' : ''}</button></div>`;
+    <div style="display:flex;justify-content:center;gap:4px">
+      <button class="quiet homelink" onclick="go({name:'settings'})">Settings</button>
+      <button class="quiet homelink" onclick="go({name:'backup'})">Backup${backupDue() ? ' · not backed up' : ''}</button></div></div>`;
+}
+
+/* ---------- settings: color theme and font ---------- */
+const THEMES = {
+  bw:     { name: 'Black & white', bg: '#000', card: '#0c0c0c', line: '#2a2a2a', text: '#fff', dim: '#8c8c8c', soft: '#cfcfcf', acc: '#fff', onAcc: '#000', bar: '#4a4a4a', ph: '#5c5c5c' },
+  light:  { name: 'Light', bg: '#fff', card: '#f4f4f4', line: '#dcdcdc', text: '#000', dim: '#6e6e6e', soft: '#333', acc: '#000', onAcc: '#fff', bar: '#c4c4c4', ph: '#a8a8a8' },
+  green:  { name: 'Green', acc: '#30d158' },
+  blue:   { name: 'Blue', acc: '#0a84ff', onAcc: '#fff' },
+  orange: { name: 'Orange', acc: '#ff9f0a' },
+  red:    { name: 'Red', acc: '#ff453a', onAcc: '#fff' },
+};
+const FONTS = {
+  sharp:   { name: 'Sharp', fd: 'Disp, -apple-system, sans-serif', fm: 'Mono, ui-monospace, monospace' },
+  system:  { name: 'iPhone', fd: '-apple-system, system-ui, sans-serif', fm: 'ui-monospace, Menlo, monospace' },
+  rounded: { name: 'Rounded', fd: 'ui-rounded, "SF Pro Rounded", -apple-system, sans-serif', fm: 'ui-rounded, "SF Pro Rounded", -apple-system, sans-serif' },
+  serif:   { name: 'Serif', fd: 'ui-serif, "New York", Georgia, serif', fm: 'ui-serif, "New York", Georgia, serif' },
+  mono:    { name: 'Mono', fd: 'Mono, ui-monospace, monospace', fm: 'Mono, ui-monospace, monospace' },
+};
+const look = () => (db.look = db.look || { theme: 'bw', font: 'sharp' });
+function applyLook() {
+  const t = { ...THEMES.bw, ...(THEMES[look().theme] || {}) }, f = FONTS[look().font] || FONTS.sharp, st = document.documentElement.style;
+  Object.entries({ bg: t.bg, card: t.card, line: t.line, text: t.text, dim: t.dim, soft: t.soft, acc: t.acc, 'on-acc': t.onAcc, bar: t.bar, ph: t.ph, fd: f.fd, fm: f.fm })
+    .forEach(([k, v]) => st.setProperty('--' + k, v));
+  document.querySelector('meta[name=theme-color]').content = t.bg;
+}
+function settings() {
+  const L = look();
+  $app.innerHTML = `<header>${back({ name: 'home' }, 'Home')}</header><h1>Settings</h1>
+    <div class="label" style="margin-bottom:8px">Colors</div>
+    <div class="choices">${Object.entries(THEMES).map(([k, t]) => { const c = { ...THEMES.bw, ...t };
+      return `<button class="choice ${L.theme === k ? 'on' : ''}" onclick="look().theme='${k}';save();applyLook();render()">
+        <span class="swatch" style="background:${c.bg};border-color:${c.line}"><i style="background:${c.acc}"></i></span>${t.name}</button>`; }).join('')}</div>
+    <div class="label" style="margin:22px 0 8px">Font</div>
+    <div class="choices">${Object.entries(FONTS).map(([k, f]) => `<button class="choice ${L.font === k ? 'on' : ''}" onclick="look().font='${k}';save();applyLook();render()">
+        <span style="font-family:${f.fd.replace(/"/g, "'")};font-size:22px;font-weight:700;text-transform:none">Aa</span>
+        <span style="font-family:${f.fm.replace(/"/g, "'")};font-size:15px">135 × 8</span>${f.name}</button>`).join('')}</div>`;
 }
 
 /* ---------- backup: a JSON file saved to Files / iCloud Drive ---------- */
@@ -262,7 +307,7 @@ function restore(file) {
     const d = j && j.app === 'workout-app' && j.data;
     if (!d || !Array.isArray(d.sessions) || !Array.isArray(d.workouts)) return alert("That file isn't a workout backup.");
     if (!confirm(`Replace everything on this phone with the backup from ${fmtDay(j.exported)}? (${d.sessions.length} lift sessions, ${(d.runs || []).length} runs)`)) return;
-    db = Object.assign({}, blank, d, { active: null }); save(); alert('Backup restored.'); go({ name: 'home' });
+    db = Object.assign({}, blank, d, { active: null }); save(); applyLook(); alert('Backup restored.'); go({ name: 'home' });
   });
 }
 
@@ -599,11 +644,11 @@ function lineChart(ys, { fmt = v => v, invert = false, xl = ['', ''] } = {}) {
   const x = i => pad + i * (CW - pad * 2) / (ys.length - 1);
   const y = v => invert ? T + (v - min) / (max - min) * ph : T + ph - (v - min) / (max - min) * ph;
   const n = ys.length - 1;
-  let s = `<svg width="${CW}" height="${h}" class="chart"><line x1="0" x2="${CW}" y1="${T + ph}" y2="${T + ph}" stroke="#2a2a2a"/>
-    <polyline fill="none" stroke="#fff" stroke-width="2.5" stroke-linejoin="round" points="${ys.map((v, i) => x(i) + ',' + y(v)).join(' ')}"/>`;
+  let s = `<svg width="${CW}" height="${h}" class="chart"><line x1="0" x2="${CW}" y1="${T + ph}" y2="${T + ph}" style="stroke:var(--line)"/>
+    <polyline fill="none" style="stroke:var(--acc)" stroke-width="2.5" stroke-linejoin="round" points="${ys.map((v, i) => x(i) + ',' + y(v)).join(' ')}"/>`;
   for (const i of [0, n]) {
     const nb = i === 0 ? 1 : n - 1, below = y(ys[nb]) < y(ys[i]);  // keep the label clear of the line
-    s += `<circle cx="${x(i)}" cy="${y(ys[i])}" r="5" fill="#fff" stroke="#0c0c0c" stroke-width="2"/>
+    s += `<circle cx="${x(i)}" cy="${y(ys[i])}" r="5" style="fill:var(--acc);stroke:var(--card)" stroke-width="2"/>
       <text class="v" x="${x(i)}" y="${below ? y(ys[i]) + 20 : y(ys[i]) - 11}" text-anchor="${i ? 'end' : 'start'}">${fmt(ys[i])}</text>`;
   }
   return s + `<text x="${x(0)}" y="${h - 4}">${xl[0]}</text><text x="${x(n)}" y="${h - 4}" text-anchor="end">${xl[1]}</text></svg>`;
@@ -613,7 +658,7 @@ function barChart(ys, xl) {
   let s = `<svg width="${CW}" height="${h}" class="chart">`;
   ys.forEach((v, i) => {
     const bh = Math.max(v / max * ph, v ? 4 : 1), x0 = i * (bw + gap), y0 = T + ph - bh, r = Math.min(4, bh / 2), last = i === n - 1;
-    s += `<path d="M${x0},${T + ph} V${y0 + r} Q${x0},${y0} ${x0 + r},${y0} H${x0 + bw - r} Q${x0 + bw},${y0} ${x0 + bw},${y0 + r} V${T + ph} Z" fill="${last ? '#fff' : '#4a4a4a'}"/>
+    s += `<path d="M${x0},${T + ph} V${y0 + r} Q${x0},${y0} ${x0 + r},${y0} H${x0 + bw - r} Q${x0 + bw},${y0} ${x0 + bw},${y0 + r} V${T + ph} Z" style="fill:${last ? 'var(--acc)' : 'var(--bar)'}"/>
       <text class="${last ? 'v' : ''}" x="${x0 + bw / 2}" y="${y0 - 6}" text-anchor="middle">${Math.round(v * 10) / 10}</text>`;
   });
   return s + `<text x="0" y="${h - 4}">${xl[0]}</text><text x="${CW}" y="${h - 4}" text-anchor="end">${xl[1]}</text></svg>`;
@@ -652,7 +697,7 @@ function liftStats(name) {
   out += `<div class="label" style="margin:18px 0 6px">Recent</div><div class="list">${t.slice(-6).reverse().map(x => `
     <div class="row" style="display:block"><div class="mono">${esc(x.sets.map(setStr).join(', '))}</div>
       <div class="sub">${fmtDay(x.date)}</div>
-      ${x.notes ? `<div class="sub" style="color:#cfcfcf;margin-top:4px">“${esc(x.notes)}”</div>` : ''}</div>`).join('')}</div>`;
+      ${x.notes ? `<div class="sub" style="color:var(--soft);margin-top:4px">“${esc(x.notes)}”</div>` : ''}</div>`).join('')}</div>`;
   return out;
 }
 function workoutStats(id) {
@@ -666,7 +711,7 @@ function workoutStats(id) {
       <div class="grow">${esc(n)}</div><span class="mono">${d}</span><span class="sub">›</span></div>`; }).join('')}</div>`;
   out += `<div class="label" style="margin:18px 0 6px">Recent sessions</div><div class="list">${ss.slice(-6).reverse().map(s => `
     <div class="row" style="display:block"><div>${fmtDay(s.date)} <span class="sub">· ${s.duration} min</span></div>
-      ${s.notes ? `<div class="sub" style="color:#cfcfcf;margin-top:4px">“${esc(s.notes)}”</div>` : ''}</div>`).join('')}</div>`;
+      ${s.notes ? `<div class="sub" style="color:var(--soft);margin-top:4px">“${esc(s.notes)}”</div>` : ''}</div>`).join('')}</div>`;
   return out;
 }
 function runStats() {
@@ -687,6 +732,7 @@ function runStats() {
   return out;
 }
 
+applyLook();
 expireActive();
 if (db.active) view = { name: 'session' };
 render();
