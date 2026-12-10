@@ -67,6 +67,7 @@
   .resume { display: flex; align-items: center; gap: 10px; background: #fff; color: #000; border-radius: var(--r); padding: 12px 14px; margin: 0 0 14px; cursor: pointer; }
   .resume .sub { color: #555; }
   .home .resume { margin: 0 0 8px; }
+  svg.route text { font-family: Mono, monospace; fill: var(--dim); font-size: 13px; }
   .exname { display: grid; grid-template-columns: 1fr 40px; gap: 8px; align-items: center; }
   .x { background: none; border: 0; color: var(--dim); font-size: 20px; padding: 6px; }
 
@@ -102,7 +103,7 @@
 <body>
 <div id="app"></div>
 <script>
-const APP_VERSION = 11;  // keep in step with VERSION in sw.js
+const APP_VERSION = 12;  // keep in step with VERSION in sw.js
 /* ---------- storage ---------- */
 const KEY = 'lift-data-v1';
 const blank = { workouts: [], sessions: [], runs: [], active: null };
@@ -184,7 +185,8 @@ function go(v) { view = v; render(); window.scrollTo(0, 0); }
 function render() {
   if (expireActive() && view.name === 'session') view = { name: 'home' };
   onSession = view.name === 'session';
-  ({ home, backup, lift, workout, edit, session, note, run, runForm, stats, statItem }[view.name])();
+  if (view.name !== 'gps') clearInterval(gpsTimer);
+  ({ home, backup, lift, workout, edit, session, note, run, runForm, gps, stats, statItem }[view.name])();
   // "Resume" banner on every other screen while a workout is unfinished
   if (db.active && !['session', 'note'].includes(view.name)) {
     const left = Math.max(0, Math.ceil((RESUME_MS - (Date.now() - (db.active.touched || db.active.start))) / 3600e3));
@@ -494,14 +496,105 @@ function run() {
   const longest = [...runs].sort((a, b) => b.miles - a.miles)[0];
   const rows = runs.map(r => `<div class="row" onclick="go({name:'runForm',id:'${r.id}'})">
       <div class="grow"><div class="mono">${r.miles} mi · ${fmtTime(r.secs)}</div>
-      <div class="sub">${fmtDay(r.date)} · ${pace(r)}</div></div><span class="tag">${r.place}</span></div>`).join('');
+      <div class="sub">${fmtDay(r.date)} · ${pace(r)}</div></div><span class="tag">${r.gps ? 'GPS' : r.place}</span></div>`).join('');
   $app.innerHTML = `<header>${back({ name: 'home' }, 'Home')}</header><h1>Run</h1>
     ${runs.length ? `<div class="tiles">
       <div class="tile"><div class="label">Last</div><div class="big">${last.miles} mi</div><div class="sub">${pace(last)}</div></div>
       <div class="tile"><div class="label">Best pace</div><div class="big">${best ? fmtTime(best.secs / best.miles) : '—'}</div><div class="sub">longest ${longest.miles} mi</div></div>
     </div><div class="list">${rows}</div>` : `<div class="empty">No runs yet.</div>`}
-    <div class="bottom"><button class="primary" onclick="go({name:'runForm'})">+ Log run</button></div>`;
+    <div class="bottom"><button onclick="go({name:'runForm'})" style="flex:0 0 38%;text-transform:uppercase;letter-spacing:.06em;font-size:14px">+ Log run</button>
+      <button class="primary" onclick="${db.activeRun ? "go({name:'gps'})" : 'startGps()'}">${db.activeRun ? 'Resume GPS run' : '▶ GPS run'}</button></div>`;
 }
+
+/* ---------- GPS run ---------- */
+// Route stored compactly: lat/lon ×1e5 as deltas, e.g. "4071234,-7400123;12,-8;..."
+const encRoute = pts => pts.map((p, i) => { const a = [Math.round(p[0] * 1e5), Math.round(p[1] * 1e5)];
+  if (!i) return a.join(','); const b = [Math.round(pts[i - 1][0] * 1e5), Math.round(pts[i - 1][1] * 1e5)]; return (a[0] - b[0]) + ',' + (a[1] - b[1]); }).join(';');
+const decRoute = str => { let la = 0, lo = 0; return str ? str.split(';').map(t => { const [a, b] = t.split(',').map(Number); la += a; lo += b; return [la / 1e5, lo / 1e5]; }) : []; };
+function meters(a, b) {
+  const R = 6371000, r = Math.PI / 180, dLa = (b[0] - a[0]) * r, dLo = (b[1] - a[1]) * r;
+  const h = Math.sin(dLa / 2) ** 2 + Math.cos(a[0] * r) * Math.cos(b[0] * r) * Math.sin(dLo / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(h));
+}
+// Keep at most n points (evenly), always keeping the last
+const thin = (pts, n) => pts.length <= n ? pts : pts.filter((_, i) => i % Math.ceil(pts.length / n) === 0 || i === pts.length - 1);
+function routeSvg(pts, w, h) {
+  if (pts.length < 2) return `<svg width="${w}" height="${h}" class="route"><text x="${w / 2}" y="${h / 2}" text-anchor="middle">Waiting for GPS…</text></svg>`;
+  const la = pts.map(p => p[0]), lo = pts.map(p => p[1]), k = Math.cos((Math.min(...la) + Math.max(...la)) / 2 * Math.PI / 180);
+  const minX = Math.min(...lo) * k, maxX = Math.max(...lo) * k, minY = Math.min(...la), maxY = Math.max(...la);
+  const pad = 16, sc = Math.min((w - pad * 2) / Math.max(maxX - minX, 1e-6), (h - pad * 2) / Math.max(maxY - minY, 1e-6));
+  const ox = (w - (maxX - minX) * sc) / 2, oy = (h - (maxY - minY) * sc) / 2;
+  const xy = p => [ox + (p[1] * k - minX) * sc, oy + (maxY - p[0]) * sc];
+  const [sx, sy] = xy(pts[0]), [ex, ey] = xy(pts[pts.length - 1]);
+  return `<svg width="${w}" height="${h}" class="route"><polyline fill="none" stroke="#fff" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"
+    points="${pts.map(p => xy(p).map(v => v.toFixed(1)).join(',')).join(' ')}"/>
+    <circle cx="${sx}" cy="${sy}" r="6" fill="#000" stroke="#fff" stroke-width="2"/><circle cx="${ex}" cy="${ey}" r="6" fill="#fff"/></svg>`;
+}
+let geoWatch = null, wakeLock = null, gpsTimer = null;
+const gpsSecs = r => Math.round((r.moving + (r.paused ? 0 : Date.now() - r.since)) / 1000);
+function startGps() {
+  if (!navigator.geolocation) return alert("This phone isn't sharing location with the app.");
+  db.activeRun = { start: Date.now(), since: Date.now(), moving: 0, paused: false, pts: [], meters: 0 };
+  save(); go({ name: 'gps' });
+}
+function gpsOn() {
+  if (geoWatch == null) geoWatch = navigator.geolocation.watchPosition(onFix, err => {
+    const el = document.getElementById('gpsmsg'); if (el) el.textContent = err.code === 1 ? 'Location is off for this app. Allow it in Settings › Privacy › Location Services › Safari Websites.' : 'Searching for GPS…';
+  }, { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 });
+  if (navigator.wakeLock && !wakeLock) navigator.wakeLock.request('screen').then(l => { wakeLock = l; l.addEventListener('release', () => (wakeLock = null)); }).catch(() => {});
+}
+function gpsOff() {
+  if (geoWatch != null) navigator.geolocation.clearWatch(geoWatch); geoWatch = null;
+  if (wakeLock) wakeLock.release(); wakeLock = null; clearInterval(gpsTimer);
+}
+function onFix(pos) {
+  const r = db.activeRun; if (!r || r.paused) return;
+  const c = pos.coords; if (c.accuracy > 35) return;   // skip poor fixes
+  const p = [c.latitude, c.longitude], last = r.pts[r.pts.length - 1];
+  if (last) { const d = meters(last, p); if (d < 4) return; r.meters += d; }   // ignore GPS jitter while standing still
+  r.pts.push(p); r.lastFix = Date.now();
+  const el = document.getElementById('gpsmsg'); if (el) el.textContent = '';
+  save(); gpsDraw();
+}
+function gpsDraw() {
+  const r = db.activeRun; if (!r || view.name !== 'gps') return;
+  const mi = r.meters / 1609.344, secs = gpsSecs(r);
+  document.getElementById('g-time').textContent = fmtTime(secs);
+  document.getElementById('g-mi').textContent = mi.toFixed(2);
+  document.getElementById('g-pace').textContent = mi > 0.05 ? fmtTime(secs / mi) : '—';
+  document.getElementById('g-route').innerHTML = routeSvg(thin(r.pts, 400), CW + 34, 260);
+}
+function gps() {
+  const r = db.activeRun; if (!r) return go({ name: 'run' });
+  $app.innerHTML = `<header>${back({ name: 'run' }, 'Back')}<span class="spacer"></span><span class="tag">Outdoor · GPS</span></header>
+    <div class="label" style="margin-top:6px">Time</div><div class="mono" id="g-time" style="font-size:56px;line-height:1.1">0:00</div>
+    <div class="tiles" style="margin-top:12px">
+      <div class="tile"><div class="label">Miles</div><div class="big" id="g-mi">0.00</div></div>
+      <div class="tile"><div class="label">Avg pace /mi</div><div class="big" id="g-pace">—</div></div></div>
+    <div id="g-route" class="tile" style="padding:0;display:flex;justify-content:center"></div>
+    <div class="sub" id="gpsmsg" style="margin-top:10px">${r.pts.length ? '' : 'Searching for GPS…'}</div>
+    <div class="sub" style="margin-top:6px">Keep this screen open while you run. Locking the phone pauses tracking.</div>
+    <button class="quiet" style="width:100%;margin-top:6px" onclick="discardGps()">Discard run</button>
+    <div class="bottom"><button onclick="pauseGps()" style="flex:0 0 38%;text-transform:uppercase;letter-spacing:.06em;font-size:14px">${r.paused ? 'Resume' : 'Pause'}</button>
+      <button class="primary" onclick="finishGps()">Finish run</button></div>`;
+  gpsOn(); gpsDraw(); clearInterval(gpsTimer); gpsTimer = setInterval(gpsDraw, 1000);
+}
+function pauseGps() {
+  const r = db.activeRun;
+  if (r.paused) { r.paused = false; r.since = Date.now(); r.pts.push(null); } else { r.moving += Date.now() - r.since; r.paused = true; }
+  r.pts = r.pts.filter((p, i, a) => p || (i && a[i - 1])); r.pts = r.pts.filter(Boolean);   // a resume starts a fresh segment from the next fix
+  save(); keepScroll();
+}
+function discardGps() { if (!confirm('Discard this run?')) return; gpsOff(); db.activeRun = null; save(); go({ name: 'run' }); }
+function finishGps() {
+  const r = db.activeRun, secs = gpsSecs(r), mi = Math.round(r.meters / 1609.344 * 100) / 100;
+  if (mi < 0.01 && !confirm('No distance recorded yet. Save anyway?')) return;
+  gpsOff();
+  db.runs.push({ id: uid(), date: Date.now(), miles: mi, secs, place: 'outdoor', gps: true, route: encRoute(thin(r.pts, 300)), notes: null });
+  db.activeRun = null; save(); autoBackup(() => go({ name: 'run' }));
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && view.name === 'gps' && db.activeRun) { wakeLock = null; gpsOn(); } });
+
 let draft;
 function runForm() {
   const r = view.id && db.runs.find(x => x.id === view.id);
@@ -523,6 +616,7 @@ function runForm() {
         <input class="num" type="text" inputmode="numeric" placeholder="min" value="${d.m}" oninput="draft.m=this.value;showPace()"><span>:</span>
         <input class="num" type="text" inputmode="numeric" placeholder="sec" value="${d.s}" oninput="draft.s=this.value;showPace()"></div></div>
     <div class="field"><div class="label">Pace</div><div class="big" id="pace">—</div></div>
+    ${r && r.route ? `<div class="field"><div class="label">Route</div><div class="tile" style="padding:0;display:flex;justify-content:center">${routeSvg(decRoute(r.route), CW + 34, 240)}</div></div>` : ''}
     ${r ? `<button class="quiet" style="width:100%" onclick="delRun('${r.id}')">Delete run</button>` : ''}
     <div class="bottom"><button class="primary" onclick="saveRun()">Save run</button></div>`;
   showPace();
