@@ -151,7 +151,7 @@ const statsBlock = ex => {
 /* ---------- router ---------- */
 let view = db.active ? { name: 'session' } : { name: 'home' };
 function go(v) { view = v; render(); window.scrollTo(0, 0); }
-function render() { ({ home, lift, workout, edit, checkin, session, note, run, runForm, stats, statItem }[view.name])(); }
+function render() { ({ home, backup, lift, workout, edit, checkin, session, note, run, runForm, stats, statItem }[view.name])(); }
 const back = (to, label = 'Back') => `<button class="link" onclick='go(${JSON.stringify(to)})'>‹ ${label}</button>`;
 
 /* ---------- home ---------- */
@@ -159,7 +159,51 @@ function home() {
   $app.innerHTML = `<div class="home">
     <button onclick="go({name:'lift'})">Lift</button>
     <button onclick="go({name:'run'})">Run</button>
-    <button onclick="go({name:'stats'})">Statistics</button></div>`;
+    <button onclick="go({name:'stats'})">Statistics</button>
+    <button class="quiet" style="border:0;font-size:13px;padding:10px;letter-spacing:.1em" onclick="go({name:'backup'})">Backup${backupDue() ? ' ·  not backed up' : ''}</button></div>`;
+}
+
+/* ---------- backup: a JSON file saved to Files / iCloud Drive ---------- */
+const bk = () => (db.backup = db.backup || { auto: true, last: null });
+const backupDue = () => (db.sessions.length || db.runs.length) && (!bk().last || Math.max(0, ...db.sessions.map(s => s.date), ...db.runs.map(r => r.date)) > bk().last);
+function backupFile() {
+  const d = new Date(), name = `workout-backup-${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}.json`;
+  const data = JSON.stringify({ app: 'workout-app', version: 1, exported: d.getTime(), data: { ...db, active: null } });
+  return new File([data], name, { type: 'application/json' });
+}
+// Must run straight from a tap: iOS only opens the share sheet in response to one
+function backupNow(after) {
+  const f = backupFile(), done = ok => { if (ok) { bk().last = Date.now(); save(); } if (after) after(); else render(); };
+  if (navigator.canShare && navigator.canShare({ files: [f] })) {
+    navigator.share({ files: [f] }).then(() => done(true), () => done(false));
+  } else {
+    const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name;
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); done(true);
+  }
+}
+const autoBackup = after => bk().auto ? backupNow(after) : after();
+function backup() {
+  const b = bk();
+  $app.innerHTML = `<header>${back({ name: 'home' }, 'Home')}</header><h1>Backup</h1>
+    <div class="ex"><div class="label">Last backup</div><div class="head" style="font-size:22px">${b.last ? fmtDay(b.last) : 'Never'}</div>
+      <div class="say">${db.sessions.length} lift session${db.sessions.length === 1 ? "" : "s"} · ${db.runs.length} run${db.runs.length === 1 ? "" : "s"} on this phone</div></div>
+    <div class="say" style="margin:14px 0">Backups are saved as a file. In the share sheet, tap <b>Save to Files</b> and pick a folder in <b>iCloud Drive</b> so it survives losing or replacing your phone.</div>
+    <button class="primary" style="width:100%;padding:17px" onclick="backupNow()">Back up now</button>
+    <div class="row" style="margin:14px 0;border:1px solid var(--line);border-radius:var(--r)">
+      <div class="grow"><div>Back up after every workout</div><div class="sub">Opens Save to Files when you finish a lift or save a run</div></div>
+      <button class="check ${b.auto ? 'on' : ''}" onclick="bk().auto=!bk().auto;save();render()">${b.auto ? '✓' : ''}</button></div>
+    <label class="quiet" style="display:block;text-align:center;padding:14px;color:var(--dim);text-transform:uppercase;letter-spacing:.06em;font-size:14px">
+      Restore from a backup file<input type="file" accept=".json,application/json" style="display:none" onchange="restore(this.files[0])"></label>`;
+}
+function restore(file) {
+  if (!file) return;
+  file.text().then(t => {
+    let j; try { j = JSON.parse(t); } catch { return alert("That file isn't a workout backup."); }
+    const d = j && j.app === 'workout-app' && j.data;
+    if (!d || !Array.isArray(d.sessions) || !Array.isArray(d.workouts)) return alert("That file isn't a workout backup.");
+    if (!confirm(`Replace everything on this phone with the backup from ${fmtDay(j.exported)}? (${d.sessions.length} lift sessions, ${(d.runs || []).length} runs)`)) return;
+    db = Object.assign({}, blank, d, { active: null }); save(); alert('Backup restored.'); go({ name: 'home' });
+  });
 }
 
 /* ---------- lift: workout list ---------- */
@@ -346,11 +390,12 @@ function note() {
     <div class="sub" style="margin-bottom:18px">${esc(s.name)} · ${sets} sets · ${s.duration} min</div>
     <div class="field"><div class="label">Notes (optional)</div>
       <textarea id="nt" placeholder="Anything worth remembering? e.g. shoulder felt tight, gym was packed">${esc(s.notes || '')}</textarea></div>
+    ${bk().auto ? `<div class="sub">Tapping Done opens Save to Files for your backup.</div>` : ''}
     <div class="bottom"><button class="primary" onclick="saveNote()">Done</button></div>`;
 }
 function saveNote() {
   const s = db.sessions.find(x => x.id === view.id), t = document.getElementById('nt').value.trim();
-  s.notes = t || null; save(); go({ name: 'workout', id: s.workoutId });
+  s.notes = t || null; save(); autoBackup(() => go({ name: 'workout', id: s.workoutId }));
 }
 let timerId;
 function tick() {
@@ -416,7 +461,7 @@ function saveRun() {
   const r = view.id && db.runs.find(x => x.id === view.id);
   if (r) Object.assign(r, { miles: mi, secs, place: draft.place });
   else db.runs.push({ id: uid(), date: Date.now(), miles: mi, secs, place: draft.place, notes: null });
-  draft = null; save(); go({ name: 'run' });
+  draft = null; save(); autoBackup(() => go({ name: 'run' }));
 }
 function delRun(id) { if (!confirm('Delete this run?')) return; db.runs = db.runs.filter(r => r.id !== id); draft = null; save(); go({ name: 'run' }); }
 
