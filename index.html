@@ -62,6 +62,16 @@
   .exname { display: grid; grid-template-columns: 1fr 40px; gap: 8px; align-items: center; }
   .x { background: none; border: 0; color: var(--dim); font-size: 20px; padding: 6px; }
 
+  /* check-in */
+  .rate { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+  .rate.t4 { grid-template-columns: repeat(4, 1fr); }
+  .rate button { padding: 16px 0; font-family: Mono, monospace; font-size: 20px; background: #000; }
+  .rate.t4 button { font-size: 16px; }
+  .rate button.on { background: #fff; color: #000; border-color: #fff; }
+  .ends { display: flex; justify-content: space-between; color: var(--dim); font-size: 12px; margin-top: 6px; }
+  textarea { font: inherit; color: var(--text); background: #000; border: 1px solid var(--line); border-radius: var(--r); padding: 12px; width: 100%; min-height: 140px; resize: none; }
+  textarea:focus { outline: none; border-color: #fff; }
+
   /* run */
   .seg { display: grid; grid-template-columns: 1fr 1fr; border: 1px solid #fff; border-radius: var(--r); overflow: hidden; }
   .seg button { border: 0; border-radius: 0; background: #000; text-transform: uppercase; letter-spacing: .08em; font-size: 15px; padding: 14px; }
@@ -128,7 +138,7 @@ const statsBlock = ex => {
 /* ---------- router ---------- */
 let view = db.active ? { name: 'session' } : { name: 'home' };
 function go(v) { view = v; render(); window.scrollTo(0, 0); }
-function render() { ({ home, lift, workout, edit, session, run, runForm, stats }[view.name])(); }
+function render() { ({ home, lift, workout, edit, checkin, session, note, run, runForm, stats }[view.name])(); }
 const back = (to, label = 'Back') => `<button class="link" onclick='go(${JSON.stringify(to)})'>‹ ${label}</button>`;
 
 /* ---------- home ---------- */
@@ -165,7 +175,7 @@ function workout() {
       <button class="link" onclick="go({name:'edit',id:'${w.id}'})">Edit</button></header>
     <h1>${esc(w.name)}</h1>
     ${w.exercises.length ? `<div class="list">${rows}</div>` : `<div class="empty">No exercises yet. Tap Edit to add some.</div>`}
-    <div class="bottom"><button class="primary" ${w.exercises.length ? '' : 'disabled style="opacity:.3"'} onclick="startSession('${w.id}')">Start workout</button></div>`;
+    <div class="bottom"><button class="primary" ${w.exercises.length ? '' : 'disabled style="opacity:.3"'} onclick="go({name:'checkin',id:'${w.id}'})">Start workout</button></div>`;
 }
 
 /* ---------- edit workout (exercise names only) ---------- */
@@ -205,10 +215,28 @@ function doneEdit() {
   save(); go({ name: 'workout', id: w.id });
 }
 
+/* ---------- pre-workout check-in ---------- */
+let ci = {};
+const TIMES = [30, 45, 60, 90];
+function checkin() {
+  const w = wById(view.id); if (!w) return go({ name: 'lift' });
+  const scale = (k, lo, hi, vals = [1, 2, 3, 4, 5], fmt = v => v) => `<div class="rate ${vals.length === 4 ? 't4' : ''}">
+      ${vals.map(v => `<button class="${ci[k] === v ? 'on' : ''}" onclick="ci.${k}=${v};render()">${fmt(v)}</button>`).join('')}</div>
+      <div class="ends"><span>${lo}</span><span>${hi}</span></div>`;
+  $app.innerHTML = `<header>${back({ name: 'workout', id: w.id }, w.name)}</header><h1>How do you feel?</h1>
+    <div class="field"><div class="label">Energy</div>${scale('energy', 'Drained', 'Great')}</div>
+    <div class="field"><div class="label">Fatigue / soreness</div>${scale('fatigue', 'Fresh', 'Beat up')}</div>
+    <div class="field"><div class="label">Time available</div>${scale('time', '', '', TIMES, v => v === 90 ? '90+' : v)}</div>
+    <div class="bottom"><button onclick="startSession('${w.id}', true)" style="flex:0 0 30%;text-transform:uppercase;letter-spacing:.06em;font-size:14px">Skip</button>
+      <button class="primary" onclick="startSession('${w.id}')">Start</button></div>`;
+}
+
 /* ---------- active lift session ---------- */
-function startSession(wid) {
+function startSession(wid, skip) {
   const w = wById(wid);
-  db.active = { workoutId: wid, name: w.name, start: Date.now(),
+  const check = skip ? null : { energy: ci.energy ?? null, fatigue: ci.fatigue ?? null, time: ci.time ?? null };
+  ci = {};
+  db.active = { workoutId: wid, name: w.name, start: Date.now(), check,
     entries: w.exercises.map(ex => {
       const l = lastFor(ex);
       // Boxes start empty; last time's numbers show greyed out as a guide
@@ -224,6 +252,7 @@ function session() {
   const w = wById(a.workoutId);
   $app.innerHTML = `<header><span class="sub mono" id="timer"></span><span class="spacer"></span><span class="sub mono">${done}/${total} sets</span></header>
     <h1>${esc(a.name)}</h1>
+    ${a.check ? `<div class="sub mono" style="margin:-8px 0 6px">Energy ${a.check.energy ?? '–'}/5 · Fatigue ${a.check.fatigue ?? '–'}/5${a.check.time ? ' · ' + (a.check.time === 90 ? '90+' : a.check.time) + ' min' : ''}</div>` : ''}
     ${a.entries.map((e, ei) => {
       const ex = (w && w.exercises.find(x => x.id === e.exId)) || { id: e.exId, name: e.name };
       return `<div class="ex"><div style="display:flex;align-items:center"><h2 class="grow">${esc(e.name)}</h2>
@@ -292,8 +321,23 @@ function finishSession() {
     duration: Math.round((Date.now() - a.start) / 60000),
     entries: a.entries.map(e => ({ exId: e.exId, name: e.name,
       sets: e.sets.map(s => ({ weight: num(s.weight) ?? '', reps: num(s.reps) ?? 0, done: s.done })) })),
-    notes: null });
-  db.active = null; save(); go({ name: 'workout', id: a.workoutId });
+    check: a.check || null, notes: null });
+  db.active = null; save(); go({ name: 'note', id: db.sessions[db.sessions.length - 1].id });
+}
+
+/* ---------- optional note after finishing ---------- */
+function note() {
+  const s = db.sessions.find(x => x.id === view.id); if (!s) return go({ name: 'lift' });
+  const sets = s.entries.reduce((n, e) => n + e.sets.filter(x => x.done).length, 0);
+  $app.innerHTML = `<header></header><h1>Saved</h1>
+    <div class="sub" style="margin-bottom:18px">${esc(s.name)} · ${sets} sets · ${s.duration} min</div>
+    <div class="field"><div class="label">Notes (optional)</div>
+      <textarea id="nt" placeholder="Anything worth remembering? e.g. shoulder felt tight, gym was packed">${esc(s.notes || '')}</textarea></div>
+    <div class="bottom"><button class="primary" onclick="saveNote()">Done</button></div>`;
+}
+function saveNote() {
+  const s = db.sessions.find(x => x.id === view.id), t = document.getElementById('nt').value.trim();
+  s.notes = t || null; save(); go({ name: 'workout', id: s.workoutId });
 }
 let timerId;
 function tick() {
