@@ -67,6 +67,7 @@
   .resume { display: flex; align-items: center; gap: 10px; background: #fff; color: #000; border-radius: var(--r); padding: 12px 14px; margin: 0 0 14px; cursor: pointer; }
   .resume .sub { color: #555; }
   .home .resume { margin: 0 0 8px; }
+  .skipbk { flex: 0 0 40%; font-size: 13px; text-transform: uppercase; letter-spacing: .04em; padding: 12px 6px; }
   .exname { display: grid; grid-template-columns: 1fr 40px; gap: 8px; align-items: center; }
   .x { background: none; border: 0; color: var(--dim); font-size: 20px; padding: 6px; }
 
@@ -102,7 +103,7 @@
 <body>
 <div id="app"></div>
 <script>
-const APP_VERSION = 11;  // keep in step with VERSION in sw.js
+const APP_VERSION = 12;  // keep in step with VERSION in sw.js
 /* ---------- storage ---------- */
 const KEY = 'lift-data-v1';
 const blank = { workouts: [], sessions: [], runs: [], active: null };
@@ -154,28 +155,37 @@ const statsBlock = ex => {
 /* ---------- drag to reorder: press and drag the ≡ handle ---------- */
 function sortable(list, onMove) {
   if (!list) return;
-  list.querySelectorAll('.handle').forEach(h => h.addEventListener('pointerdown', e => {
-    e.preventDefault();
+  // iPhone needs real touch events with preventDefault, or Safari scrolls the page instead of dragging
+  const begin = (h, y0, isTouch) => {
     const items = [...list.querySelectorAll(':scope > [data-i]')], item = h.closest('[data-i]'), from = items.indexOf(item);
-    const rects = items.map(x => x.getBoundingClientRect()), y0 = e.clientY;
+    const rects = items.map(x => x.getBoundingClientRect());
     const step = items.length > 1 ? rects[1].top - rects[0].top : rects[0].height;
     let to = from;
-    h.setPointerCapture(e.pointerId); item.classList.add('dragging');
+    item.classList.add('dragging');
     const move = ev => {
-      const dy = ev.clientY - y0, mid = rects[from].top + rects[from].height / 2 + dy;
+      if (ev.cancelable) ev.preventDefault();
+      const y = isTouch ? ev.touches[0].clientY : ev.clientY;
+      const dy = y - y0, mid = rects[from].top + rects[from].height / 2 + dy;
       item.style.transform = `translateY(${dy}px)`;
       to = from;
       rects.forEach((r, i) => { const m = r.top + r.height / 2; if (i < from && mid < m) to = Math.min(to, i); if (i > from && mid > m) to = Math.max(to, i); });
       items.forEach((x, i) => { if (x === item) return;
         x.style.transform = from < to && i > from && i <= to ? `translateY(${-step}px)` : to < from && i >= to && i < from ? `translateY(${step}px)` : ''; });
     };
-    const up = () => {
-      h.removeEventListener('pointermove', move); h.removeEventListener('pointerup', up); h.removeEventListener('pointercancel', up);
+    const end = () => {
+      const [mv, up] = isTouch ? ['touchmove', 'touchend'] : ['mousemove', 'mouseup'];
+      document.removeEventListener(mv, move, { passive: false }); document.removeEventListener(up, end);
+      if (isTouch) document.removeEventListener('touchcancel', end);
       items.forEach(x => (x.style.transform = '')); item.classList.remove('dragging');
       if (to !== from) onMove(from, to);
     };
-    h.addEventListener('pointermove', move); h.addEventListener('pointerup', up); h.addEventListener('pointercancel', up);
-  }));
+    if (isTouch) { document.addEventListener('touchmove', move, { passive: false }); document.addEventListener('touchend', end); document.addEventListener('touchcancel', end); }
+    else { document.addEventListener('mousemove', move, { passive: false }); document.addEventListener('mouseup', end); }
+  };
+  list.querySelectorAll('.handle').forEach(h => {
+    h.addEventListener('touchstart', e => { e.preventDefault(); begin(h, e.touches[0].clientY, true); }, { passive: false });
+    h.addEventListener('mousedown', e => { e.preventDefault(); begin(h, e.clientY, false); });
+  });
 }
 
 /* ---------- router ---------- */
@@ -211,7 +221,7 @@ function home() {
 const bk = () => (db.backup = db.backup || { auto: true, last: null });
 const backupDue = () => (db.sessions.length || db.runs.length) && (!bk().last || Math.max(0, ...db.sessions.map(s => s.date), ...db.runs.map(r => r.date)) > bk().last);
 function backupFile() {
-  const d = new Date(), name = `workout-backup-${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}.json`;
+  const d = new Date(), name = 'workout-backup.json';  // same name every time, so saving it again replaces the old one
   const data = JSON.stringify({ app: 'workout-app', version: 1, exported: d.getTime(), data: { ...db, active: null } });
   return new File([data], name, { type: 'application/json' });
 }
@@ -225,13 +235,17 @@ function backupNow(after) {
     document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); done(true);
   }
 }
-const autoBackup = after => bk().auto ? backupNow(after) : after();
+const today = () => new Date().toDateString();
+const skippedToday = () => bk().skip === today();
+const askBackup = () => bk().auto && !skippedToday();
+const autoBackup = after => askBackup() ? backupNow(after) : after();
+function skipBackupToday(after) { bk().skip = today(); save(); after(); }
 function backup() {
   const b = bk();
   $app.innerHTML = `<header>${back({ name: 'home' }, 'Home')}</header><h1>Backup</h1>
     <div class="ex"><div class="label">Last backup</div><div class="head" style="font-size:22px">${b.last ? fmtDay(b.last) : 'Never'}</div>
       <div class="say">${db.sessions.length} lift session${db.sessions.length === 1 ? "" : "s"} · ${db.runs.length} run${db.runs.length === 1 ? "" : "s"} on this phone</div></div>
-    <div class="say" style="margin:14px 0">Backups are saved as a file. In the share sheet, tap <b>Save to Files</b> and pick a folder in <b>iCloud Drive</b> so it survives losing or replacing your phone.</div>
+    <div class="say" style="margin:14px 0">Backups are saved as <b>workout-backup.json</b>. In the share sheet tap <b>Save to Files</b>, pick the same <b>iCloud Drive</b> folder each time, and tap <b>Replace</b> when asked, so you always have one up-to-date file.</div>
     <button class="primary" style="width:100%;padding:17px" onclick="backupNow()">Back up now</button>
     <div class="row" style="margin:14px 0;border:1px solid var(--line);border-radius:var(--r)">
       <div class="grow"><div>Back up after every workout</div><div class="sub">Opens Save to Files when you finish a lift or save a run</div></div>
@@ -467,12 +481,14 @@ function note() {
     <div class="sub" style="margin-bottom:18px">${esc(s.name)} · ${sets} sets · ${s.duration} min</div>
     <div class="field"><div class="label">Notes (optional)</div>
       <textarea id="nt" placeholder="Anything worth remembering? e.g. shoulder felt tight, gym was packed">${esc(s.notes || '')}</textarea></div>
-    ${bk().auto ? `<div class="sub">Tapping Done opens Save to Files for your backup.</div>` : ''}
-    <div class="bottom"><button class="primary" onclick="saveNote()">Done</button></div>`;
+    <div class="bottom">${askBackup() ? `<button class="skipbk" onclick="saveNote(true)">Skip backup today</button>` : ''}
+      <button class="primary" onclick="saveNote()">${askBackup() ? 'Done & back up' : 'Done'}</button></div>`;
 }
-function saveNote() {
+function saveNote(skip) {
   const s = db.sessions.find(x => x.id === view.id), t = document.getElementById('nt').value.trim();
-  s.notes = t || null; save(); autoBackup(() => go({ name: 'workout', id: s.workoutId }));
+  s.notes = t || null; save();
+  const next = () => go({ name: 'workout', id: s.workoutId });
+  skip ? skipBackupToday(next) : autoBackup(next);
 }
 let timerId;
 function tick() {
@@ -524,7 +540,8 @@ function runForm() {
         <input class="num" type="text" inputmode="numeric" placeholder="sec" value="${d.s}" oninput="draft.s=this.value;showPace()"></div></div>
     <div class="field"><div class="label">Pace</div><div class="big" id="pace">—</div></div>
     ${r ? `<button class="quiet" style="width:100%" onclick="delRun('${r.id}')">Delete run</button>` : ''}
-    <div class="bottom"><button class="primary" onclick="saveRun()">Save run</button></div>`;
+    <div class="bottom">${askBackup() ? `<button class="skipbk" onclick="saveRun(true)">Skip backup today</button>` : ''}
+      <button class="primary" onclick="saveRun()">${askBackup() ? 'Save & back up' : 'Save run'}</button></div>`;
   showPace();
 }
 const draftSecs = () => (Number(draft.h) || 0) * 3600 + (Number(draft.m) || 0) * 60 + (Number(draft.s) || 0);
@@ -532,13 +549,13 @@ function showPace() {
   const mi = Number(draft.miles), secs = draftSecs(), el = document.getElementById('pace');
   if (el) el.textContent = mi > 0 && secs > 0 ? fmtTime(secs / mi) + ' /mi' : '—';
 }
-function saveRun() {
+function saveRun(skip) {
   const mi = Number(draft.miles), secs = draftSecs();
   if (!(mi > 0) || !(secs > 0)) return alert('Enter a distance and a time.');
   const r = view.id && db.runs.find(x => x.id === view.id);
   if (r) Object.assign(r, { miles: mi, secs, place: draft.place });
   else db.runs.push({ id: uid(), date: Date.now(), miles: mi, secs, place: draft.place, notes: null });
-  draft = null; save(); autoBackup(() => go({ name: 'run' }));
+  draft = null; save(); skip ? skipBackupToday(() => go({ name: 'run' })) : autoBackup(() => go({ name: 'run' }));
 }
 function delRun(id) { if (!confirm('Delete this run?')) return; db.runs = db.runs.filter(r => r.id !== id); draft = null; save(); go({ name: 'run' }); }
 
