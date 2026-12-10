@@ -60,6 +60,10 @@
   .check.on { background: #fff; }
   .set.done input { color: var(--dim); }
   .sub-btn { background: #000; border: 1px solid #fff; padding: 8px 12px; font-size: 13px; text-transform: uppercase; letter-spacing: .06em; margin-left: 6px; }
+  .handle { touch-action: none; user-select: none; -webkit-user-select: none; color: var(--dim); font-size: 22px; padding: 6px 8px; cursor: grab; }
+  [data-i] { transition: transform .15s; position: relative; }
+  [data-i].dragging { transition: none; z-index: 5; box-shadow: 0 8px 24px rgba(0,0,0,.8); border-color: #fff !important; }
+  .exname3 { display: grid; grid-template-columns: 30px 1fr 40px; gap: 6px; align-items: center; }
   .exname { display: grid; grid-template-columns: 1fr 40px; gap: 8px; align-items: center; }
   .x { background: none; border: 0; color: var(--dim); font-size: 20px; padding: 6px; }
 
@@ -141,6 +145,33 @@ const statsBlock = ex => {
   return `<div class="stats mono"><span class="k">Last</span><span>${esc(lastStr(l))}${l ? ` <span class="sub">· ${fmtDate(l.date)}</span>` : ''}</span>
     <span class="k">Best</span><span>${esc(bestStr(b))}</span></div>`;
 };
+
+/* ---------- drag to reorder: press and drag the ≡ handle ---------- */
+function sortable(list, onMove) {
+  if (!list) return;
+  list.querySelectorAll('.handle').forEach(h => h.addEventListener('pointerdown', e => {
+    e.preventDefault();
+    const items = [...list.querySelectorAll(':scope > [data-i]')], item = h.closest('[data-i]'), from = items.indexOf(item);
+    const rects = items.map(x => x.getBoundingClientRect()), y0 = e.clientY;
+    const step = items.length > 1 ? rects[1].top - rects[0].top : rects[0].height;
+    let to = from;
+    h.setPointerCapture(e.pointerId); item.classList.add('dragging');
+    const move = ev => {
+      const dy = ev.clientY - y0, mid = rects[from].top + rects[from].height / 2 + dy;
+      item.style.transform = `translateY(${dy}px)`;
+      to = from;
+      rects.forEach((r, i) => { const m = r.top + r.height / 2; if (i < from && mid < m) to = Math.min(to, i); if (i > from && mid > m) to = Math.max(to, i); });
+      items.forEach((x, i) => { if (x === item) return;
+        x.style.transform = from < to && i > from && i <= to ? `translateY(${-step}px)` : to < from && i >= to && i < from ? `translateY(${step}px)` : ''; });
+    };
+    const up = () => {
+      h.removeEventListener('pointermove', move); h.removeEventListener('pointerup', up); h.removeEventListener('pointercancel', up);
+      items.forEach(x => (x.style.transform = '')); item.classList.remove('dragging');
+      if (to !== from) onMove(from, to);
+    };
+    h.addEventListener('pointermove', move); h.addEventListener('pointerup', up); h.addEventListener('pointercancel', up);
+  }));
+}
 
 /* ---------- router ---------- */
 let view = db.active ? { name: 'session' } : { name: 'home' };
@@ -232,20 +263,21 @@ function workout() {
 /* ---------- edit workout (exercise names only) ---------- */
 function edit() {
   const w = wById(view.id); if (!w) return go({ name: 'lift' });
-  const rows = w.exercises.map((ex, i) => `<div class="row exname">
-      <input value="${esc(ex.name)}" placeholder="Exercise" oninput="wById(view.id).exercises[${i}].name=this.value;save()">
+  const rows = w.exercises.map((ex, i) => `<div class="row exname3" data-i="${i}">
+      <span class="handle">≡</span><input value="${esc(ex.name)}" placeholder="Exercise" oninput="wById(view.id).exercises[${i}].name=this.value;save()">
       <button class="x" onclick="delEx(${i})">✕</button></div>`).join('');
   $app.innerHTML = `<header><span class="spacer"></span><button class="link" onclick="doneEdit()">Done</button></header>
     <h1>${view.isNew ? 'New workout' : 'Edit workout'}</h1>
     <div class="field"><div class="label">Name</div>
       <input id="wname" value="${esc(w.name)}" placeholder="e.g. Push Day" oninput="wById('${w.id}').name=this.value;save()"></div>
     <div class="label" style="margin-bottom:6px">Exercises</div>
-    <div class="list">${rows}
+    <div class="list" id="edlist" style="overflow:visible">${rows}
       <div class="row exname"><input id="newex" placeholder="Add exercise…" enterkeyhint="done" onkeydown="if(event.key==='Enter')addEx()">
       <button class="link" onclick="addEx()">Add</button></div></div>
     ${view.isNew ? '' : `<button class="quiet" style="width:100%" onclick="delWorkout()">Delete workout</button>`}`;
   if (view.isNew && !w.name) document.getElementById('wname').focus();
   if (view.focusNew) { document.getElementById('newex').focus(); view.focusNew = false; }
+  sortable(document.getElementById('edlist'), (from, to) => { const ex = wById(view.id).exercises; ex.splice(to, 0, ex.splice(from, 1)[0]); save(); render(); });
 }
 function addEx() {
   const inp = document.getElementById('newex'), name = inp.value.trim(); if (!name) return;
@@ -285,9 +317,9 @@ function session() {
   const w = wById(a.workoutId);
   $app.innerHTML = `<header><span class="sub mono" id="timer"></span><span class="spacer"></span><span class="sub mono">${done}/${total} sets</span></header>
     <h1>${esc(a.name)}</h1>
-    ${a.entries.map((e, ei) => {
+    <div id="exlist">${a.entries.map((e, ei) => {
       const ex = (w && w.exercises.find(x => x.id === e.exId)) || { id: e.exId, name: e.name };
-      return `<div class="ex">${e.subFor ? `<div class="label" style="margin-bottom:2px">Sub for ${esc(e.subFor)}</div>` : ''}<div style="display:flex;align-items:center"><h2 class="grow">${esc(e.name)}</h2>
+      return `<div class="ex" data-i="${ei}">${e.subFor ? `<div class="label" style="margin-bottom:2px">Sub for ${esc(e.subFor)}</div>` : ''}<div style="display:flex;align-items:center"><span class="handle" style="margin:-6px 4px -6px -8px">≡</span><h2 class="grow">${esc(e.name)}</h2>
         <button class="x" onclick="removeEx(${ei})">✕</button></div>${statsBlock(ex)}
         <div class="grid4 cols"><span>Set</span><span>lb</span><span>Reps</span><span></span></div>
         ${e.sets.map((s, si) => `<div class="grid4 set ${s.done ? 'done' : ''}">
@@ -304,7 +336,7 @@ function session() {
         ${subOpen === ei ? `<div class="exname" style="margin:6px 0 8px">
           <input id="subin" list="exnames" placeholder="Swap ${esc(e.name)} for…" enterkeyhint="done" onkeydown="if(event.key==='Enter')doSub(${ei})">
           <button class="link" onclick="doSub(${ei})">Swap</button></div>` : ''}</div>`;
-    }).join('')}
+    }).join('')}</div>
     <div class="list" style="margin-top:12px"><div class="row exname">
       <input id="addex" list="exnames" placeholder="Add exercise…" enterkeyhint="done" onkeydown="if(event.key==='Enter')addSessionEx()">
       <button class="link" onclick="addSessionEx()">Add</button></div></div>
@@ -312,6 +344,7 @@ function session() {
     <button class="quiet" style="width:100%;margin-top:8px" onclick="cancelSession()">Discard workout</button>
     <div class="bottom"><button class="primary" onclick="finishSession()">Finish workout</button></div>`;
   tick();
+  sortable(document.getElementById('exlist'), (from, to) => { const en = db.active.entries; en.splice(to, 0, en.splice(from, 1)[0]); subOpen = null; save(); keepScroll(); });
 }
 function setSet(ei, si, k, v) { db.active.entries[ei].sets[si][k] = v.replace(/[^0-9.]/g, ''); save(); }
 function toggle(ei, si) {
