@@ -64,6 +64,9 @@
   [data-i] { transition: transform .15s; position: relative; }
   [data-i].dragging { transition: none; z-index: 5; box-shadow: 0 8px 24px rgba(0,0,0,.8); border-color: #fff !important; }
   .exname3 { display: grid; grid-template-columns: 30px 1fr 40px; gap: 6px; align-items: center; }
+  .resume { display: flex; align-items: center; gap: 10px; background: #fff; color: #000; border-radius: var(--r); padding: 12px 14px; margin: 0 0 14px; cursor: pointer; }
+  .resume .sub { color: #555; }
+  .home .resume { margin: 0 0 8px; }
   .exname { display: grid; grid-template-columns: 1fr 40px; gap: 8px; align-items: center; }
   .x { background: none; border: 0; color: var(--dim); font-size: 20px; padding: 6px; }
 
@@ -99,13 +102,14 @@
 <body>
 <div id="app"></div>
 <script>
-const APP_VERSION = 10;  // keep in step with VERSION in sw.js
+const APP_VERSION = 11;  // keep in step with VERSION in sw.js
 /* ---------- storage ---------- */
 const KEY = 'lift-data-v1';
 const blank = { workouts: [], sessions: [], runs: [], active: null };
 let db;
 try { db = Object.assign({}, blank, JSON.parse(localStorage.getItem(KEY)) || {}); } catch { db = { ...blank }; }
-const save = () => localStorage.setItem(KEY, JSON.stringify(db));
+var onSession = false;  // only changes made on the workout screen count as activity
+const save = () => { if (db.active && onSession) db.active.touched = Date.now(); localStorage.setItem(KEY, JSON.stringify(db)); };
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
 
@@ -175,9 +179,23 @@ function sortable(list, onMove) {
 }
 
 /* ---------- router ---------- */
-let view = db.active ? { name: 'session' } : { name: 'home' };
+let view = { name: 'home' };  // set at startup, below
 function go(v) { view = v; render(); window.scrollTo(0, 0); }
-function render() { ({ home, backup, lift, workout, edit, session, note, run, runForm, stats, statItem }[view.name])(); }
+function render() {
+  if (expireActive() && view.name === 'session') view = { name: 'home' };
+  onSession = view.name === 'session';
+  ({ home, backup, lift, workout, edit, session, note, run, runForm, stats, statItem }[view.name])();
+  // "Resume" banner on every other screen while a workout is unfinished
+  if (db.active && !['session', 'note'].includes(view.name)) {
+    const left = Math.max(0, Math.ceil((RESUME_MS - (Date.now() - (db.active.touched || db.active.start))) / 3600e3));
+    const bar = document.createElement('div');
+    bar.className = 'resume'; bar.onclick = () => go({ name: 'session' });
+    bar.innerHTML = `<div class="grow"><div>${esc(db.active.name)} in progress</div><div class="sub">Auto-saves in about ${left} hr${left === 1 ? '' : 's'}</div></div><b>Resume ›</b>`;
+    const home = $app.querySelector('.home');
+    if (home) home.prepend(bar); else { const h = $app.querySelector('header'); h ? h.after(bar) : $app.prepend(bar); }
+  }
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && db.active && expireActive()) render(); });
 const back = (to, label = 'Back') => `<button class="link" onclick='go(${JSON.stringify(to)})'>‹ ${label}</button>`;
 
 /* ---------- home ---------- */
@@ -259,7 +277,7 @@ function workout() {
       <button class="link" onclick="go({name:'edit',id:'${w.id}'})">Edit</button></header>
     <h1>${esc(w.name)}</h1>
     ${w.exercises.length ? `<div class="list">${rows}</div>` : `<div class="empty">No exercises yet. Tap Edit to add some.</div>`}
-    <div class="bottom"><button class="primary" ${w.exercises.length ? '' : 'disabled style="opacity:.3"'} onclick="startSession('${w.id}')">Start workout</button></div>`;
+    <div class="bottom"><button class="primary" ${w.exercises.length ? '' : 'disabled style="opacity:.3"'} onclick="startOrResume('${w.id}')">${db.active && db.active.workoutId === w.id ? 'Resume workout' : 'Start workout'}</button></div>`;
 }
 
 /* ---------- edit workout (exercise names only) ---------- */
@@ -268,7 +286,7 @@ function edit() {
   const rows = w.exercises.map((ex, i) => `<div class="row exname3" data-i="${i}">
       <span class="handle">≡</span><input value="${esc(ex.name)}" placeholder="Exercise" oninput="wById(view.id).exercises[${i}].name=this.value;save()">
       <button class="x" onclick="delEx(${i})">✕</button></div>`).join('');
-  $app.innerHTML = `<header><span class="spacer"></span><button class="link" onclick="doneEdit()">Done</button></header>
+  $app.innerHTML = `<header><button class="link" onclick="doneEdit()">‹ Back</button><span class="spacer"></span><button class="link" onclick="doneEdit()">Done</button></header>
     <h1>${view.isNew ? 'New workout' : 'Edit workout'}</h1>
     <div class="field"><div class="label">Name</div>
       <input id="wname" value="${esc(w.name)}" placeholder="e.g. Push Day" oninput="wById('${w.id}').name=this.value;save()"></div>
@@ -301,6 +319,15 @@ function doneEdit() {
 }
 
 /* ---------- active lift session ---------- */
+function startOrResume(wid) {
+  const a = db.active;
+  if (a && a.workoutId === wid) return go({ name: 'session' });
+  if (a) {
+    if (!confirm(`${a.name} is still in progress. Save it as is and start this workout?`)) return;
+    if (a.entries.some(e => e.sets.some(s => s.done))) commitActive(Date.now()); else db.active = null;
+  }
+  startSession(wid);
+}
 function startSession(wid) {
   const w = wById(wid);
   db.active = { workoutId: wid, name: w.name, start: Date.now(),
@@ -317,7 +344,7 @@ function session() {
   const done = a.entries.reduce((n, e) => n + e.sets.filter(s => s.done).length, 0);
   const total = a.entries.reduce((n, e) => n + e.sets.length, 0);
   const w = wById(a.workoutId);
-  $app.innerHTML = `<header><span class="sub mono" id="timer"></span><span class="spacer"></span><span class="sub mono">${done}/${total} sets</span></header>
+  $app.innerHTML = `<header>${back({ name: 'workout', id: a.workoutId }, 'Back')}<span class="spacer"></span><span class="sub mono"><span id="timer"></span> · ${done}/${total} sets</span></header>
     <h1>${esc(a.name)}</h1>
     <div id="exlist">${a.entries.map((e, ei) => {
       const ex = (w && w.exercises.find(x => x.id === e.exId)) || { id: e.exId, name: e.name };
@@ -406,22 +433,37 @@ function cancelSession() {
   if (!confirm('Discard this workout? Nothing will be saved.')) return;
   const wid = db.active.workoutId; db.active = null; save(); go({ name: 'workout', id: wid });
 }
-function finishSession() {
+// Saves the active workout as a finished session (end = when it ended)
+function commitActive(end) {
   const a = db.active;
-  if (!a.entries.some(e => e.sets.some(s => s.done)) && !confirm('No sets are checked off. Finish anyway?')) return;
-  db.sessions.push({ id: uid(), workoutId: a.workoutId, name: a.name, date: Date.now(),
-    duration: Math.round((Date.now() - a.start) / 60000),
+  db.sessions.push({ id: uid(), workoutId: a.workoutId, name: a.name, date: end,
+    duration: Math.max(1, Math.round((end - a.start) / 60000)),
     entries: a.entries.map(e => ({ exId: e.exId, name: e.name, ...(e.subFor ? { subFor: e.subFor } : {}),
       sets: e.sets.map(s => ({ weight: num(s.weight) ?? '', reps: num(s.reps) ?? 0, done: s.done })) })),
     notes: null });
-  db.active = null; save(); go({ name: 'note', id: db.sessions[db.sessions.length - 1].id });
+  db.sessions.sort((x, y) => x.date - y.date);
+  db.active = null; save();
+  return db.sessions.find(x => x.date === end && x.workoutId === a.workoutId);
+}
+function finishSession() {
+  if (!db.active.entries.some(e => e.sets.some(s => s.done)) && !confirm('No sets are checked off. Finish anyway?')) return;
+  go({ name: 'note', id: commitActive(Date.now()).id });
+}
+// An unfinished workout stays resumable for 5 hours after it was last touched, then saves as is
+const RESUME_MS = 5 * 3600e3;
+function expireActive() {
+  const a = db.active; if (!a) return false;
+  const last = a.touched || a.start;
+  if (Date.now() - last < RESUME_MS) return false;
+  if (a.entries.some(e => e.sets.some(s => s.done))) commitActive(last); else { db.active = null; save(); }
+  return true;
 }
 
 /* ---------- optional note after finishing ---------- */
 function note() {
   const s = db.sessions.find(x => x.id === view.id); if (!s) return go({ name: 'lift' });
   const sets = s.entries.reduce((n, e) => n + e.sets.filter(x => x.done).length, 0);
-  $app.innerHTML = `<header></header><h1>Saved</h1>
+  $app.innerHTML = `<header><button class="link" onclick="saveNote()">‹ Back</button></header><h1>Saved</h1>
     <div class="sub" style="margin-bottom:18px">${esc(s.name)} · ${sets} sets · ${s.duration} min</div>
     <div class="field"><div class="label">Notes (optional)</div>
       <textarea id="nt" placeholder="Anything worth remembering? e.g. shoulder felt tight, gym was packed">${esc(s.notes || '')}</textarea></div>
@@ -625,6 +667,8 @@ function runStats() {
   return out;
 }
 
+expireActive();
+if (db.active) view = { name: 'session' };
 render();
 // Updates: check for a new version whenever the app is opened, and reload once it's installed.
 // Everything is saved as you go, so a reload never loses an in-progress workout.
